@@ -15,6 +15,7 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | `src/pagos/configuracion-pagos.ts` | Lee las variables de entorno del cobro y los correos (ver `.env.ejemplo`) |
 | `src/pagos/mercadopago.ts` | Mercado Pago Checkout Pro: crea la liga de pago (total con IVA, MXN), consulta pagos y valida la firma de las notificaciones |
 | `src/pagos/crear-pago.ts` | `POST /api/pagos/crear`: liga de pago de un pedido pendiente, con el total guardado |
+| `docs/guia-mercado-pago.md` | Guía paso a paso para preparar la cuenta de Mercado Pago |
 | `src/pagos/webhook.ts` | `POST /api/pagos/webhook`: confirma el pago con Mercado Pago, marca el pedido pagado y manda los correos |
 | `src/pagos/correo.ts` | Correos con Resend: aviso interno de pedido pagado (con utilidad) y confirmación al cliente |
 | `src/pagos/pedidos.ts` | Pedido y repositorio en memoria (la base de datos llega con Supabase) |
