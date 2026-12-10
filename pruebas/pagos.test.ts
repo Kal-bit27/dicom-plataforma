@@ -125,7 +125,7 @@ test('preferencia: total con IVA en MXN, folio, notificacion y regreso', async (
     { id: '6205-2RSR', title: 'FAG 6205-2RSR', quantity: 2, unit_price: 174, currency_id: 'MXN' },
   ]);
   assert.equal(cuerpo.external_reference, 'PRUEBA-0001');
-  assert.equal(cuerpo.notification_url, 'https://dicom.mx/api/pagos/webhook');
+  assert.equal(cuerpo.notification_url, undefined); // se configura en el panel de Mercado Pago
   assert.deepEqual(cuerpo.back_urls, {
     success: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=aprobado',
     failure: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=rechazado',

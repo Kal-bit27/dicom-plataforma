@@ -77,7 +77,9 @@ export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos) {
       ...(pedido.telefono ? { phone: { number: pedido.telefono } } : {}),
     },
     external_reference: pedido.folio,
-    notification_url: `${config.urlSitio}/api/pagos/webhook`,
+    // Sin notification_url a propósito: la URL del webhook se configura en el panel
+    // de Mercado Pago (Tus integraciones > Webhooks). Así las notificaciones llegan
+    // firmadas con x-signature; una URL puesta aquí tendría prioridad sobre la del panel.
     back_urls: {
       success: regreso('aprobado'),
       failure: regreso('rechazado'),
