@@ -38,7 +38,7 @@ const pedidoDeEjemplo: Pedido = {
   estado: 'PENDIENTE_DE_PAGO',
   subtotal: 300, iva: 48, total: 348,
   costo_total: 250, utilidad: 50,
-  pago_id: null, pago_estado: null, pago_neto: null, pagado: null,
+  pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
   renglones: [{ numero_de_parte: '6205-2RSR', marca: 'FAG', cantidad: 2, precio_unitario: 150 }],
 };
 const repositorio = new RepositorioEnMemoria([pedidoDeEjemplo]);

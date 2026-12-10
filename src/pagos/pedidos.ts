@@ -38,6 +38,7 @@ export interface Pedido {
   pago_estado: string | null; // ultimo estado reportado por Mercado Pago
   pago_neto: number | null;   // interno: lo que deposita Mercado Pago tras comisiones
   pagado: Date | null;
+  aviso_enviado: Date | null; // cuando se mandaron los correos de pedido pagado
   renglones: RenglonPedido[];
 }
 
@@ -55,6 +56,8 @@ export interface RepositorioPedidos {
   // simultaneas no manden dos veces los correos. En Supabase debe ser un
   // `update ... where folio = $1 and estado = 'PENDIENTE_DE_PAGO'`.
   marcarPagado(folio: string, datos: DatosPago): Promise<boolean>;
+  // Registra que los correos de pedido pagado ya salieron.
+  marcarAvisoEnviado(folio: string, fecha: Date): Promise<void>;
 }
 
 export class RepositorioEnMemoria implements RepositorioPedidos {
@@ -78,5 +81,10 @@ export class RepositorioEnMemoria implements RepositorioPedidos {
     p.pago_estado = datos.pagoEstado ?? p.pago_estado;
     p.pago_neto = datos.pagoNeto ?? p.pago_neto;
     return true;
+  }
+
+  async marcarAvisoEnviado(folio: string, fecha: Date): Promise<void> {
+    const p = this.pedidos.get(folio);
+    if (p) p.aviso_enviado = fecha;
   }
 }

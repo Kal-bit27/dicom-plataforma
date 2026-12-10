@@ -32,13 +32,23 @@ export interface PagoMercadoPago {
   netoRecibido: number | null;       // transaction_details.net_received_amount
 }
 
-async function errorDeMercadoPago(r: Response, accion: string): Promise<Error> {
+// Error de la API de Mercado Pago; `estado` es el codigo HTTP de la respuesta.
+export class ErrorMercadoPago extends Error {
+  estado: number;
+  constructor(mensaje: string, estado: number) {
+    super(mensaje);
+    this.name = 'ErrorMercadoPago';
+    this.estado = estado;
+  }
+}
+
+async function errorDeMercadoPago(r: Response, accion: string): Promise<ErrorMercadoPago> {
   let detalle = '';
   try {
     const cuerpo = await r.json() as { message?: string; error?: string };
     detalle = cuerpo.message ?? cuerpo.error ?? '';
   } catch { /* cuerpo sin JSON */ }
-  return new Error(`Mercado Pago rechazó ${accion} (HTTP ${r.status})${detalle ? `: ${detalle}` : ''}`);
+  return new ErrorMercadoPago(`Mercado Pago rechazó ${accion} (HTTP ${r.status})${detalle ? `: ${detalle}` : ''}`, r.status);
 }
 
 // Articulos que se mandan a Mercado Pago, cobrando el IVA incluido.
@@ -66,7 +76,10 @@ export function articulosDePreferencia(pedido: Pedido): ArticuloPreferencia[] {
   }];
 }
 
-export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos) {
+// Vigencia de la liga de pago: pasado ese tiempo ya no se puede pagar el pedido.
+const VIGENCIA_PREFERENCIA_MS = 48 * 60 * 60 * 1000;
+
+export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos, ahora: Date = new Date()) {
   const regreso = (resultado: string) =>
     `${config.urlSitio}/pedido/${encodeURIComponent(pedido.folio)}?resultado=${resultado}`;
   return {
@@ -85,6 +98,8 @@ export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos) {
       failure: regreso('rechazado'),
       pending: regreso('pendiente'),
     },
+    expires: true,
+    expiration_date_to: new Date(ahora.getTime() + VIGENCIA_PREFERENCIA_MS).toISOString().replace('Z', '+00:00'),
     auto_return: 'approved',
     statement_descriptor: 'DICOM',
     binary_mode: false,
@@ -94,7 +109,7 @@ export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos) {
 // Crea la preferencia de Checkout Pro y devuelve la liga de pago. Con
 // credenciales de prueba (TEST-...) init_point ya abre el entorno de pruebas.
 export async function crearPreferencia(
-  pedido: Pedido, config: ConfiguracionPagos, fetchFn: typeof fetch = fetch,
+  pedido: Pedido, config: ConfiguracionPagos, fetchFn: typeof fetch = fetch, ahora: Date = new Date(),
 ): Promise<Preferencia> {
   const r = await fetchFn(`${API_MERCADO_PAGO}/checkout/preferences`, {
     method: 'POST',
@@ -103,7 +118,7 @@ export async function crearPreferencia(
       'Content-Type': 'application/json',
       'X-Idempotency-Key': pedido.folio,
     },
-    body: JSON.stringify(cuerpoPreferencia(pedido, config)),
+    body: JSON.stringify(cuerpoPreferencia(pedido, config, ahora)),
   });
   if (!r.ok) throw await errorDeMercadoPago(r, `la preferencia del pedido ${pedido.folio}`);
   const datos = await r.json() as { id: string; init_point: string };

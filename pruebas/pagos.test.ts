@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { leerConfiguracionPagos } from '../src/pagos/configuracion-pagos.ts';
 import { correoAvisoPedidoPagado, correoConfirmacionCliente, enviarCorreo, type Correo } from '../src/pagos/correo.ts';
 import { manejarCrearPago } from '../src/pagos/crear-pago.ts';
-import { consultarPago, crearPreferencia, validarFirma } from '../src/pagos/mercadopago.ts';
+import { consultarPago, crearPreferencia, ErrorMercadoPago, validarFirma } from '../src/pagos/mercadopago.ts';
 import { RepositorioEnMemoria, type Pedido } from '../src/pagos/pedidos.ts';
 import { manejarWebhook } from '../src/pagos/webhook.ts';
 
@@ -19,7 +19,7 @@ const pedidoBase = (cambios: Partial<Pedido> = {}): Pedido => ({
   folio: 'PRUEBA-0001', nombre: 'Juan Pérez', correo: 'juan@example.com', telefono: '5512345678',
   direccion_envio: { calle: 'Av. Uno 1', colonia: 'Centro', ciudad: 'CDMX', estado: 'CDMX', codigo_postal: '06000' },
   estado: 'PENDIENTE_DE_PAGO', subtotal: 300, iva: 48, total: 348, costo_total: 250, utilidad: 50,
-  pago_id: null, pago_estado: null, pago_neto: null, pagado: null,
+  pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
   renglones: [{ numero_de_parte: '6205-2RSR', marca: 'FAG', cantidad: 2, precio_unitario: 150 }],
   ...cambios,
 });
@@ -113,7 +113,7 @@ test('preferencia: total con IVA en MXN, folio, notificacion y regreso', async (
     'https://api.mercadopago.com/checkout/preferences': () =>
       Response.json({ id: 'pref-1', init_point: 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=pref-1' }, { status: 201 }),
   });
-  const r = await crearPreferencia(pedidoBase(), config, fn);
+  const r = await crearPreferencia(pedidoBase(), config, fn, new Date('2026-12-10T18:00:00.000Z'));
   assert.deepEqual(r, { id: 'pref-1', urlPago: 'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=pref-1' });
   const { init } = llamadas[0];
   assert.equal(init?.method, 'POST');
@@ -131,6 +131,8 @@ test('preferencia: total con IVA en MXN, folio, notificacion y regreso', async (
     failure: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=rechazado',
     pending: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=pendiente',
   });
+  assert.equal(cuerpo.expires, true);
+  assert.equal(cuerpo.expiration_date_to, '2026-12-12T18:00:00.000+00:00'); // 48 h despues
   assert.equal(cuerpo.auto_return, 'approved');
   assert.equal(cuerpo.statement_descriptor, 'DICOM');
   assert.equal(cuerpo.binary_mode, false);
@@ -279,6 +281,116 @@ test('webhook: si falla un correo, el pedido queda pagado y responde 200', async
   assert.equal(r.status, 200);
   assert.equal(intentos.length, 2);
   assert.equal((await repositorio.buscarPorFolio('PRUEBA-0001'))?.estado, 'PAGADO');
+});
+
+test('webhook: pago aprobado sin transaction_amount -> no se marca pagado ni hay correos', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { repositorio, enviados, deps } = escenario(() => Response.json(pagoMp({ transaction_amount: undefined })));
+  assert.equal((await manejarWebhook(notificacion(), deps)).status, 200);
+  assert.equal((await repositorio.buscarPorFolio('PRUEBA-0001'))?.estado, 'PENDIENTE_DE_PAGO');
+  assert.equal(enviados.length, 0);
+});
+
+test('webhook: tres notificaciones simultaneas del mismo pago -> solo dos correos', async () => {
+  const { repositorio, enviados, deps } = escenario(() => Response.json(pagoMp()));
+  const respuestas = await Promise.all([1, 2, 3].map(() => manejarWebhook(notificacion(), deps)));
+  assert.deepEqual(respuestas.map((r) => r.status), [200, 200, 200]);
+  assert.equal(enviados.length, 2);
+  assert.deepEqual(enviados.map((c) => c.para).sort(), ['juan@example.com', 'pedidos@dicom.mx']);
+  assert.equal((await repositorio.buscarPorFolio('PRUEBA-0001'))?.estado, 'PAGADO');
+});
+
+test('webhook: el id del pago sale solo de la URL firmada, no del cuerpo', async () => {
+  const { llamadas, deps } = escenario(() => Response.json(pagoMp()));
+  // firma valida sin data.id en la URL; el cuerpo trae un id que no esta firmado
+  const ts = '1704908010';
+  const v1 = hmac(SECRETO, `request-id:req-1;ts:${ts};`);
+  const r = await manejarWebhook(new Request('https://dicom.mx/api/pagos/webhook?type=payment', {
+    method: 'POST',
+    headers: { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': 'req-1' },
+    body: JSON.stringify({ type: 'payment', data: { id: '777' } }),
+  }), deps);
+  assert.equal(r.status, 400);
+  assert.equal(llamadas.length, 0);
+});
+
+test('webhook: pago aprobado distinto en un pedido ya pagado -> alerta de doble cobro al dueno', async (t) => {
+  const errores = t.mock.method(console, 'error', () => {});
+  const pedido = pedidoBase({ estado: 'PAGADO', pago_id: '111', aviso_enviado: new Date() });
+  const { enviados, deps } = escenario(() => Response.json(pagoMp()), pedido);
+  const r = await manejarWebhook(notificacion(), deps);
+  assert.equal(r.status, 200);
+  assert.equal(errores.mock.callCount(), 1);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].para, 'pedidos@dicom.mx');
+  assert.equal(enviados[0].asunto, 'Pago duplicado en pedido PRUEBA-0001: revisar reembolso');
+  for (const dato of ['111', '777', '$348.00']) assert.ok(enviados[0].texto.includes(dato), dato);
+  // si el correo de alerta falla, igual responde 200
+  const falla = await manejarWebhook(notificacion(), { ...deps, enviar: async () => { throw new Error('Resend caido'); } });
+  assert.equal(falla.status, 200);
+});
+
+test('webhook: doble cobro en la carrera (marcarPagado devuelve false) -> alerta', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { repositorio, enviados, deps } = escenario(() => Response.json(pagoMp()));
+  // otro pago gana la carrera justo despues de leer el pedido
+  const buscar = repositorio.buscarPorFolio.bind(repositorio);
+  let primera = true;
+  repositorio.buscarPorFolio = async (folio) => {
+    const p = await buscar(folio);
+    if (primera) {
+      primera = false;
+      await repositorio.marcarPagado(folio, { pagoId: '111', pagadoEn: new Date() });
+    }
+    return p;
+  };
+  assert.equal((await manejarWebhook(notificacion(), deps)).status, 200);
+  assert.deepEqual(enviados.map((c) => c.asunto), ['Pago duplicado en pedido PRUEBA-0001: revisar reembolso']);
+});
+
+test('webhook: sin CORREO_PEDIDOS el doble cobro solo se registra en la bitacora', async (t) => {
+  const errores = t.mock.method(console, 'error', () => {});
+  const pedido = pedidoBase({ estado: 'PAGADO', pago_id: '111', aviso_enviado: new Date() });
+  const { enviados, deps } = escenario(() => Response.json(pagoMp()), pedido);
+  const sinCorreo = { ...deps, config: { ...config, correoPedidos: null } };
+  assert.equal((await manejarWebhook(notificacion(), sinCorreo)).status, 200);
+  assert.equal(enviados.length, 0);
+  assert.equal(errores.mock.callCount(), 1);
+});
+
+test('webhook: si los correos fallaron, la notificacion repetida los reenvia y anota aviso_enviado', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { repositorio, enviados, deps } = escenario(() => Response.json(pagoMp()));
+  const r1 = await manejarWebhook(notificacion(), { ...deps, enviar: async () => { throw new Error('Resend caido'); } });
+  assert.equal(r1.status, 200);
+  assert.equal((await repositorio.buscarPorFolio('PRUEBA-0001'))?.aviso_enviado, null);
+  assert.equal((await manejarWebhook(notificacion(), deps)).status, 200);
+  assert.deepEqual(enviados.map((c) => c.para), ['pedidos@dicom.mx', 'juan@example.com']);
+  assert.ok((await repositorio.buscarPorFolio('PRUEBA-0001'))?.aviso_enviado instanceof Date);
+  // una tercera notificacion ya no reenvia
+  await manejarWebhook(notificacion(), deps);
+  assert.equal(enviados.length, 2);
+});
+
+test('webhook: Mercado Pago responde 404 o 400 (id falso del panel) -> 200; 5xx -> 500', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'error', () => {});
+  for (const status of [404, 400]) {
+    const { enviados, deps } = escenario(() => Response.json({ message: 'not found' }, { status }));
+    assert.equal((await manejarWebhook(notificacion('123456'), deps)).status, 200, String(status));
+    assert.equal(enviados.length, 0);
+  }
+  const { deps } = escenario(() => Response.json({ message: 'boom' }, { status: 500 }));
+  assert.equal((await manejarWebhook(notificacion(), deps)).status, 500);
+});
+
+test('consultar pago: el error expone el estado HTTP', async () => {
+  const { fn } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ message: 'Payment not found' }, { status: 404 }) });
+  await assert.rejects(consultarPago('1', config, fn), (e: unknown) => {
+    assert.ok(e instanceof ErrorMercadoPago);
+    assert.equal(e.estado, 404);
+    return true;
+  });
 });
 
 // ---------- crear pago ----------
