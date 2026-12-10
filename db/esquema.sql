@@ -165,6 +165,9 @@ create table pedidos (
   comision_cobro   numeric(12,2) not null default 0,    -- interno
   utilidad         numeric(12,2),                       -- interno
   pago_id          text,                                -- identificador en Mercado Pago
+  pago_estado      text,                                -- ultimo estado del pago en Mercado Pago
+  pago_neto        numeric(12,2),                       -- interno: neto recibido de Mercado Pago
+  aviso_enviado    timestamptz,                         -- cuando se mando el aviso de pedido pagado
   paqueteria       text,
   guia             text,
   perfil_fiscal_id bigint references perfiles_fiscales(id),

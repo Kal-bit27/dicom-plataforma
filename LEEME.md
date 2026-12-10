@@ -12,6 +12,14 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | `src/nucleo/importar-dibsa.ts` | Lee el archivo de DIBSA, une repetidos, deduce categoría y decide el horario de actualización |
 | `db/esquema.sql` | Estructura de la base de datos (PostgreSQL / Supabase), con bitácora de inventario |
 | `pruebas/nucleo.test.ts` | Pruebas automáticas de todas las reglas |
+| `src/pagos/configuracion-pagos.ts` | Lee las variables de entorno del cobro y los correos (ver `.env.ejemplo`) |
+| `src/pagos/mercadopago.ts` | Mercado Pago Checkout Pro: crea la liga de pago (total con IVA, MXN), consulta pagos y valida la firma de las notificaciones |
+| `src/pagos/crear-pago.ts` | `POST /api/pagos/crear`: liga de pago de un pedido pendiente, con el total guardado |
+| `src/pagos/webhook.ts` | `POST /api/pagos/webhook`: confirma el pago con Mercado Pago, marca el pedido pagado y manda los correos |
+| `src/pagos/correo.ts` | Correos con Resend: aviso interno de pedido pagado (con utilidad) y confirmación al cliente |
+| `src/pagos/pedidos.ts` | Pedido y repositorio en memoria (la base de datos llega con Supabase) |
+| `src/pagos/servidor-prueba.ts` | Servidor local con un pedido de ejemplo para probar un pago en el entorno de pruebas |
+| `pruebas/pagos.test.ts` | Pruebas del cobro, sin conexión a internet |
 
 ## Cómo probar
 
@@ -19,6 +27,8 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 npm run pruebas
 npm run importar -- ruta/al/stock.csv
 ```
+
+Pago de prueba: copiar `.env.ejemplo` a `.env`, llenarlo con credenciales de prueba de Mercado Pago y correr `npm run pagos:prueba` (abre `http://localhost:3000/pedido/PRUEBA-0001`). Para recibir notificaciones, `URL_SITIO` debe ser una dirección pública que llegue a ese puerto.
 
 Requiere Node 22.18 o superior. No hay dependencias que instalar.
 

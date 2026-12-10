@@ -1,0 +1,189 @@
+// Cliente minimo de la API REST de Mercado Pago (Checkout Pro), sin
+// dependencias. `fetchFn` se puede sustituir en las pruebas.
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { IVA } from '../nucleo/configuracion.ts';
+import { redondear } from '../nucleo/precios.ts';
+import type { ConfiguracionPagos } from './configuracion-pagos.ts';
+import type { Pedido } from './pedidos.ts';
+
+export const API_MERCADO_PAGO = 'https://api.mercadopago.com';
+
+export interface ArticuloPreferencia {
+  id: string;
+  title: string;
+  quantity: number;
+  unit_price: number;
+  currency_id: 'MXN';
+}
+
+export interface Preferencia {
+  id: string;
+  urlPago: string;
+}
+
+export interface PagoMercadoPago {
+  id: string;
+  estado: string;                    // status: approved, pending, in_process, rejected...
+  detalleEstado: string | null;      // status_detail
+  referenciaExterna: string | null;  // external_reference = folio del pedido
+  monto: number;                     // transaction_amount
+  moneda: string;                    // currency_id
+  fechaAprobado: string | null;      // date_approved
+  netoRecibido: number | null;       // transaction_details.net_received_amount
+}
+
+async function errorDeMercadoPago(r: Response, accion: string): Promise<Error> {
+  let detalle = '';
+  try {
+    const cuerpo = await r.json() as { message?: string; error?: string };
+    detalle = cuerpo.message ?? cuerpo.error ?? '';
+  } catch { /* cuerpo sin JSON */ }
+  return new Error(`Mercado Pago rechazó ${accion} (HTTP ${r.status})${detalle ? `: ${detalle}` : ''}`);
+}
+
+// Articulos que se mandan a Mercado Pago, cobrando el IVA incluido.
+// Mercado Pago cobra suma(unit_price x quantity). El total del pedido se
+// calcula con el IVA sobre el subtotal (utilidadDePedido), asi que redondear el
+// IVA por pieza puede dar unos centavos de diferencia. En ese caso se manda un
+// solo articulo "Pedido FOLIO" por el total exacto: nunca se cobra distinto del
+// total guardado.
+export function articulosDePreferencia(pedido: Pedido): ArticuloPreferencia[] {
+  const articulos: ArticuloPreferencia[] = pedido.renglones.map((r) => ({
+    id: r.numero_de_parte,
+    title: `${r.marca} ${r.numero_de_parte}`,
+    quantity: r.cantidad,
+    unit_price: redondear(r.precio_unitario * (1 + IVA)),
+    currency_id: 'MXN',
+  }));
+  const suma = redondear(articulos.reduce((s, a) => s + a.unit_price * a.quantity, 0));
+  if (articulos.length > 0 && suma === redondear(pedido.total)) return articulos;
+  return [{
+    id: pedido.folio,
+    title: `Pedido ${pedido.folio}`,
+    quantity: 1,
+    unit_price: redondear(pedido.total),
+    currency_id: 'MXN',
+  }];
+}
+
+export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos) {
+  const regreso = (resultado: string) =>
+    `${config.urlSitio}/pedido/${encodeURIComponent(pedido.folio)}?resultado=${resultado}`;
+  return {
+    items: articulosDePreferencia(pedido),
+    payer: {
+      name: pedido.nombre,
+      email: pedido.correo,
+      ...(pedido.telefono ? { phone: { number: pedido.telefono } } : {}),
+    },
+    external_reference: pedido.folio,
+    notification_url: `${config.urlSitio}/api/pagos/webhook`,
+    back_urls: {
+      success: regreso('aprobado'),
+      failure: regreso('rechazado'),
+      pending: regreso('pendiente'),
+    },
+    auto_return: 'approved',
+    statement_descriptor: 'DICOM',
+    binary_mode: false,
+  };
+}
+
+// Crea la preferencia de Checkout Pro y devuelve la liga de pago. Con
+// credenciales de prueba (TEST-...) init_point ya abre el entorno de pruebas.
+export async function crearPreferencia(
+  pedido: Pedido, config: ConfiguracionPagos, fetchFn: typeof fetch = fetch,
+): Promise<Preferencia> {
+  const r = await fetchFn(`${API_MERCADO_PAGO}/checkout/preferences`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`,
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': pedido.folio,
+    },
+    body: JSON.stringify(cuerpoPreferencia(pedido, config)),
+  });
+  if (!r.ok) throw await errorDeMercadoPago(r, `la preferencia del pedido ${pedido.folio}`);
+  const datos = await r.json() as { id: string; init_point: string };
+  return { id: datos.id, urlPago: datos.init_point };
+}
+
+export async function consultarPago(
+  idPago: string, config: ConfiguracionPagos, fetchFn: typeof fetch = fetch,
+): Promise<PagoMercadoPago> {
+  const r = await fetchFn(`${API_MERCADO_PAGO}/v1/payments/${encodeURIComponent(idPago)}`, {
+    headers: { Authorization: `Bearer ${config.accessToken}` },
+  });
+  if (!r.ok) throw await errorDeMercadoPago(r, `la consulta del pago ${idPago}`);
+  const p = await r.json() as {
+    id: number | string; status: string; status_detail?: string | null;
+    external_reference?: string | null; transaction_amount: number; currency_id: string;
+    date_approved?: string | null;
+    transaction_details?: { net_received_amount?: number | null } | null;
+  };
+  return {
+    id: String(p.id),
+    estado: p.status,
+    detalleEstado: p.status_detail ?? null,
+    referenciaExterna: p.external_reference || null,
+    monto: Number(p.transaction_amount),
+    moneda: p.currency_id,
+    fechaAprobado: p.date_approved ?? null,
+    netoRecibido: p.transaction_details?.net_received_amount ?? null,
+  };
+}
+
+export interface EntradaFirma {
+  xSignature: string | null | undefined;  // encabezado x-signature: "ts=...,v1=..."
+  xRequestId: string | null | undefined;  // encabezado x-request-id
+  dataId: string | null | undefined;      // parametro data.id de la URL
+  secreto: string;
+  ahora?: number;                         // ms, para las pruebas
+  toleranciaSeg?: number;                 // apagado por defecto
+}
+
+// Firma de las notificaciones segun la documentacion de Mercado Pago:
+// HMAC-SHA256 (hex) con la clave secreta sobre
+// "id:{data.id};request-id:{x-request-id};ts:{ts};". data.id se pasa a
+// minusculas si es alfanumerico; si falta data.id o x-request-id se omite esa
+// parte. Nunca lanza error: ante cualquier dato mal formado devuelve false.
+//
+// La antiguedad de `ts` no se revisa salvo que se pida con toleranciaSeg,
+// porque la documentacion no deja claro si viene en segundos o milisegundos
+// (se aceptan ambos: un valor mayor a 1e12 se toma como milisegundos).
+export function validarFirma(e: EntradaFirma): boolean {
+  try {
+    if (!e.xSignature || !e.secreto) return false;
+    let ts: string | undefined;
+    let v1: string | undefined;
+    for (const parte of e.xSignature.split(',')) {
+      const i = parte.indexOf('=');
+      if (i < 0) continue;
+      const clave = parte.slice(0, i).trim();
+      const v = parte.slice(i + 1).trim();
+      if (clave === 'ts') ts = v;
+      else if (clave === 'v1') v1 = v;
+    }
+    if (!ts || !v1 || !/^\d+$/.test(ts) || !/^[0-9a-f]+$/i.test(v1) || v1.length % 2 !== 0) return false;
+
+    if (e.toleranciaSeg !== undefined) {
+      const n = Number(ts);
+      const tsMs = n > 1e12 ? n : n * 1000;
+      if (Math.abs((e.ahora ?? Date.now()) - tsMs) > e.toleranciaSeg * 1000) return false;
+    }
+
+    let manifiesto = '';
+    if (e.dataId) {
+      const id = /^[a-z0-9]+$/i.test(e.dataId) ? e.dataId.toLowerCase() : e.dataId;
+      manifiesto += `id:${id};`;
+    }
+    if (e.xRequestId) manifiesto += `request-id:${e.xRequestId};`;
+    manifiesto += `ts:${ts};`;
+
+    const esperado = createHmac('sha256', e.secreto).update(manifiesto).digest();
+    const recibido = Buffer.from(v1, 'hex');
+    return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
+  } catch {
+    return false;
+  }
+}
