@@ -18,7 +18,16 @@ function aux(){
  var tg=(D.tipos||[]).map(function(t){return t[0];});
  /* peso de cada dato de ficha al comparar piezas: lo que cambia la pieza pesa más que la jaula */
  var pw=(D.datos||[]).map(function(s){return /sello|tapa|cónico|hilera|agujero de|inoxidable|termopl/i.test(s)?4:/juego|precisión/i.test(s)?2:1;});
- AUX={d:D,tg:tg,pw:pw};return AUX;
+ /* datos que cambian la pieza (sellos o tapas, inoxidable, agujero cónico, hileras, caja termoplástica);
+    "Sencilla" es la hilera por omisión y no cuenta. Juego interno, precisión y jaula pueden diferir. */
+ var vr=(D.datos||[]).map(function(s){return /sello|tapa|inoxidable|cónico|hilera|termoplástica/i.test(s);});
+ AUX={d:D,tg:tg,pw:pw,vr:vr};return AUX;
+}
+function varClave(dk,vr){return (dk||[]).filter(function(i){return vr[i];}).sort(function(a,b){return a-b;}).join(',');}
+function textoVariante(dk,vr,D,grupo){
+ var t=(dk||[]).filter(function(i){return vr[i];}).map(function(i){var s=D.datos[i];return s.charAt(0).toLowerCase()+s.slice(1);});
+ if(!t.length)return (grupo==='bolas'||grupo==='oscilantes'||grupo==='angular')?'abierto, sin sellos ni tapas':'';
+ return t.join(', ');
 }
 function dif(a,b,pw){
  var s=0,i;a=a||[];b=b||[];
@@ -41,7 +50,7 @@ function relacionadas(id){
  var t0=(window.performance||Date).now();
  var CAT=X.cat,r0=CAT[id],A=aux(),tg=A.tg,pw=A.pw;
  if(!r0)return {eq:[],sim:[],ms:0,modo:''};
- var g0=tg[r0[2]],m0=r0[1],ti0=r0[2],d0=r0[6]||0,D0=r0[7]||0,B0=r0[8]||0,dk0=r0[10]||[];
+ var g0=tg[r0[2]],m0=r0[1],ti0=r0[2],d0=r0[6]||0,D0=r0[7]||0,B0=r0[8]||0,dk0=r0[10]||[],vk0=varClave(dk0,A.vr);
  var lleno=d0>0&&D0>0&&B0>0,b0=lleno?'':base(r0[0]),modo=lleno?'medida':b0?'base':'';
  var k0=X.clave(r0[0]),n0=numero(k0);
  var porMarca={},sim=[],TOP=12;
@@ -51,7 +60,7 @@ function relacionadas(id){
   var tier=nivel(r);
   if(r[1]!==m0){
    /* la misma pieza en otra marca */
-   if(!modo||r[2]!==ti0||(tier===2&&!r[11]))continue;
+   if(!modo||r[2]!==ti0||(tier===2&&!r[11])||varClave(r[10],A.vr)!==vk0)continue;
    if(modo==='medida'){if(!(Math.abs((r[6]||0)-d0)<0.01&&Math.abs((r[7]||0)-D0)<0.01&&Math.abs((r[8]||0)-B0)<=0.3001))continue;}
    else{if((d0>0&&Math.abs((r[6]||0)-d0)>=0.01)||base(r[0])!==b0)continue;}
    var df=dif(dk0,r[10],pw),act=porMarca[r[1]];
@@ -74,15 +83,16 @@ function relacionadas(id){
  var eq=Object.keys(porMarca).map(function(k){return porMarca[k];}).sort(function(a,b){return (a.df>1)-(b.df>1)||a.t-b.t||a.i-b.i;}).slice(0,TOP).map(function(x){return x.i;});
  var ya={};eq.forEach(function(i){ya[i]=1;});ya[id]=1;
  var ms=(window.performance||Date).now()-t0;
- return {eq:eq,sim:sim.map(function(x){return x.i;}).filter(function(i){return !ya[i];}),ms:ms,modo:modo,base:b0};
+ return {eq:eq,sim:sim.map(function(x){return x.i;}).filter(function(i){return !ya[i];}),ms:ms,modo:modo,base:b0,variante:textoVariante(dk0,A.vr,X.datos,g0)};
 }
 
 /* ---------- fotos de la pieza ---------- */
 function variante(p){
  var g=p.grupo,dt=p.datos.join(' | '),k=X.clave(p.parte);
  if(g==='bolas'){
-  if(/Sellos? de hule/.test(dt))return ['img/var-bolas-2rs.webp','con sellos de hule'];
-  if(/Tapas? metálica/.test(dt))return ['img/var-bolas-2z.webp','con tapas metálicas'];
+  if(/Sello de hule en un lado|Tapa metálica en un lado/.test(dt))return null;
+  if(/Sellos de hule/.test(dt))return ['img/var-bolas-2rs.webp','con sellos de hule'];
+  if(/Tapas metálicas/.test(dt))return ['img/var-bolas-2z.webp','con tapas metálicas'];
   if(/2RS|DDU|LLU|2RZ/.test(k))return ['img/var-bolas-2rs.webp','con sellos de hule'];
   if(/ZZ|2Z/.test(k))return ['img/var-bolas-2z.webp','con tapas metálicas'];
   return ['img/var-bolas-abierto.webp','abierto'];
@@ -106,7 +116,7 @@ function variante(p){
  if(g==='agujas'&&!/sueltas|Pista/.test(p.tipo))return ['img/var-agujas.webp','de agujas'];
  return null;
 }
-var PIE1='Foto de referencia del tipo de pieza y su caja de marca.',PIE2='Foto de referencia del tipo de pieza.';
+var PIE1='Foto de referencia del tipo de pieza',PIE2=PIE1;
 function galeria(p,mv){
  var fs=[],f1=X.fotoHtml(p,p.tipo+' '+mv),v=variante(p);
  if(f1.indexOf('<img')===0)fs.push({h:f1,pie:PIE1,alt:'Caja de marca'});
@@ -150,7 +160,7 @@ oscilantes:function(){
  '<g'+an('cm-osc','4.5s',o)+'><rect class="s" x="110" y="100" width="260" height="80"/>'+
  par('<path class="c" d="M202 100V87H278V100Z"/>'+circ(224,76,11)+circ(256,76,11),140)+
  '<path class="v" d="M96 140H384"/></g>'+EJE(60,420,140)+
- gu(276,46,318,30)+txt(322,34,'Aro exterior: pista esférica')+gu(262,78,318,96)+txt(322,100,'Dos hileras de bolas')+
+ gu(276,46,318,22)+txt(322,26,'Aro exterior: pista esférica')+gu(213,72,200,62)+txt(196,66,'Dos hileras de bolas','end')+
  gu(360,150,400,196)+txt(404,200,'Eje')+txt(60,272,'Verde: eje del conjunto interior · gris: eje del aro exterior');
 },
 esfericos:function(){
@@ -217,7 +227,7 @@ axiales:function(){
  '<path class="e" d="M240 24V256"/>'+
  fl('M240 2V36',an('cm-pul','2.6s'))+txt(252,16,'Carga axial')+
  '<path class="v" d="M262 66A40 9 0 1 1 214 74" marker-end="url(#cmo-f)" style="stroke-dasharray:5 4;animation:cm-flu 1s linear infinite"/>'+txt(306,64,'Gira')+
- gu(320,108,352,96)+txt(356,100,'Arandela del eje')+gu(304,130,352,130)+txt(356,134,'Bolas')+gu(320,152,352,166)+txt(356,170,'Arandela del')+txt(356,186,'alojamiento')+
+ gu(320,108,352,82)+txt(356,86,'Arandela del eje')+gu(304,130,352,130)+txt(356,134,'Bolas')+gu(320,152,352,166)+txt(356,170,'Arandela del alojamiento')+
  txt(60,272,'La carga va a lo largo del eje; la radial la soporta mal');
 },
 chumacera:function(){
@@ -229,8 +239,8 @@ chumacera:function(){
  '<g'+an('cm-cha','6s',o)+'><rect class="s" x="70" y="110" width="340" height="40"/>'+
  par('<path class="c" d="M204 79.5A62 62 0 0 1 276 79.5V88H204Z"/>'+circ(240,95,7)+'<path class="c" d="M204 110V102H280V94H302V110Z"/>',130)+
  '<rect class="k" x="287" y="84" width="9" height="26"/><path class="g" d="M287 88H296"/><path class="v" d="M70 130H410"/></g>'+EJE(40,440,130)+
- gu(272,48,318,30)+txt(322,34,'Caja')+gu(270,84,318,62)+txt(322,58,'Inserto con aro')+txt(322,74,'exterior esférico')+
- gu(296,88,330,96)+txt(334,100,'Tornillo prisionero')+gu(338,200,368,186)+txt(372,190,'A la base')+
+ gu(272,48,318,30)+txt(322,34,'Caja')+gu(270,84,318,62)+txt(322,58,'Inserto con aro exterior esférico')+
+ gu(296,88,330,96)+txt(334,100,'Prisionero')+gu(338,200,368,186)+txt(372,190,'A la base')+
  txt(40,272,'Al montar, el inserto se acomoda en su asiento y sigue al eje');
 },
 inserto:function(){
@@ -239,7 +249,7 @@ inserto:function(){
  '<g'+an('cm-ins','6s',o)+'><rect class="s" x="60" y="112" width="380" height="56"/>'+
  par('<path class="c" d="M190 70A86 86 0 0 1 290 70V84H190Z"/>'+circ(240,94,10)+'<path class="c" d="M190 112V104H292V92H322V112Z"/>',140)+
  '<g'+an('cm-tor','4s',0,'ease-in-out infinite alternate')+'><rect class="k" x="302" y="78" width="10" height="34"/><path class="g" d="M302 83H312"/></g><path class="v" d="M60 140H440"/></g>'+EJE(30,460,140)+
- gu(282,60,330,40)+txt(334,44,'Aro exterior esférico')+gu(312,84,350,74)+txt(354,78,'Tornillo prisionero')+gu(318,180,350,200)+txt(354,204,'Collarín')+
+ gu(282,60,330,22)+txt(334,26,'Aro exterior esférico')+gu(312,84,350,66)+txt(354,70,'Tornillo prisionero')+gu(318,180,350,200)+txt(354,204,'Collarín')+
  txt(30,272,'Punteado: asiento de la caja, donde el inserto se acomoda');
 },
 lineal:function(){
@@ -265,7 +275,7 @@ cadena:function(){
  '<g'+an('cm-cat',T,o,'linear infinite')+'>'+dien+circ(cx,cy,24)+circ(cx,cy,12,'s')+'<rect class="k" x="'+(cx-3)+'" y="'+(cy-16)+'" width="6" height="5"/></g>'+
  '<g clip-path="url(#cm-d)"><g'+an('cm-cat',T,o,'linear infinite')+'>'+eslabones(arco)+'</g></g>'+
  '<g clip-path="url(#cm-i)"><g'+an('cm-c1',T,0,'linear infinite')+'>'+eslabones(arr)+'</g><g'+an('cm-c2',T,0,'linear infinite')+'>'+eslabones(aba)+'</g></g>'+
- gu(150,58,150,36)+txt(150,30,'Cadena de rodillos','middle')+gu(cx+20,cy+16,420,236)+txt(424,250,'Catarina','end')+
+ gu(150,58,150,36)+txt(150,30,'Cadena de rodillos','middle')+gu(cx+20,cy+16,420,226)+txt(424,230,'Catarina','end')+
  txt(20,272,'Los rodillos asientan entre los dientes y ruedan sobre ellos');
 },
 banda:function(){
@@ -276,7 +286,7 @@ banda:function(){
  txt(130,26,'Polea motriz','middle')+txt(350,22,'Polea conducida','middle')+
  '<path class="c" d="M186 224H222L232 262H248L258 224H294V276H186Z"/><path class="k" d="M223 226H257L249 254H231Z"/>'+
  '<g'+an('cm-pul','2s')+'>'+fl('M236 240L224 236')+fl('M244 240L256 236')+'</g>'+
- txt(300,250,'Corte: la banda en V')+txt(300,266,'se acuña en la ranura');
+ txt(300,262,'Corte: la banda en V se acuña en la ranura');
 },
 reten:function(){
  var pol='';[[290,146,0],[304,156,.8],[296,160,1.6],[312,150,2.4]].forEach(function(q){pol+='<rect class="pv" x="'+q[0]+'" y="'+q[1]+'" width="4" height="4" style="animation:cm-pol 3.2s ease-in-out infinite '+q[2]+'s"/>';});
@@ -308,7 +318,7 @@ seguidor:function(){
  '<g'+an('cm-seg','4s',0,'linear infinite')+'><rect class="s" x="'+(cx-8)+'" y="'+(y0-112)+'" width="16" height="112"/>'+
  '<g'+an('cm-gir','2.2s',ro,'linear infinite reverse')+'>'+anillo(cx,y0,r,15)+enCirculo(cx,y0,12.6,12,2.2)+'<path class="g" d="M'+cx+' '+(y0-22)+'V'+(y0-15)+'"/></g>'+circ(cx,y0,9,'s')+'</g>'+
  '<rect class="c" x="180" y="30" width="32" height="30"/><rect class="c" x="228" y="30" width="32" height="30"/>'+
- gu(260,40,300,40)+txt(304,44,'Guía')+gu(240,y0,300,96)+txt(304,92,'Rodillo seguidor:')+txt(304,108,'aro exterior grueso')+txt(304,124,'con agujas por dentro')+gu(270,200,300,214)+txt(304,218,'Leva');
+ gu(260,40,300,40)+txt(304,44,'Guía')+gu(240,y0,300,96)+txt(304,92,'Rodillo seguidor: aro exterior grueso con agujas por dentro')+gu(270,200,300,214)+txt(304,218,'Leva');
 }
 };
 var TXT={
@@ -329,8 +339,11 @@ reten:{t:'Retén',f:['Un labio de hule, apretado por un resorte, toca el eje en 
 rotula:{t:'Rótula',f:['Una esfera trabaja dentro de un asiento esférico: el perno que la atraviesa puede inclinarse, no solo girar.','En la terminal de rótula ese asiento va en un cuerpo con vástago roscado, macho o hembra.'],u:['Unes varillas o barras de control que cambian de ángulo al moverse.','La articulación debe admitir algo de desalineación.']},
 seguidor:{t:'Seguidor de leva',f:['El rodillo rueda sobre el perfil de una leva o un riel y sigue su forma.','Su aro exterior es grueso porque toda la carga entra por un solo punto; por dentro suele llevar agujas.','Puede ser de perno, que se atornilla, o de yugo, que se monta sobre un eje.'],u:['Una leva debe mover una pieza.','Un carro o una guía corre sobre rodillos.']}
 };
+/* el dibujo de chumacera es de piso: solo las de pedestal lo usan; las de brida, tensoras y otras
+   muestran el principio del inserto autoalineable */
+TXT.chumacera_i={t:'Principio de funcionamiento del inserto',f:['El dibujo no es de tu chumacera: muestra solo el principio del inserto, el rodamiento con aro exterior esférico que va dentro de la caja.','En el asiento de la caja el inserto se acomoda para compensar la desalineación del eje al montar.','Los tornillos prisioneros del aro interior lo fijan al eje; la forma de la caja (brida, tensora u otra) solo cambia cómo se monta.'],u:['Necesitas apoyar un eje sobre una base o un bastidor.','Los apoyos pueden quedar un poco desalineados al montar.']};
 function comoTrabaja(p){
- var d=DIB[p.grupo],x=TXT[p.grupo];if(!d||!x)return '';
+ var k=p.grupo==='chumacera'&&!/pedestal/i.test(p.tipo)?'chumacera_i':p.grupo,d=DIB[k==='chumacera_i'?'inserto':k],x=TXT[k];if(!d||!x)return '';
  return '<div class="ficha cmo" data-g="'+p.grupo+'"><h2 class="t" id="h-cmo">Cómo trabaja esta pieza</h2><div class="cmo-c">'+
  '<figure class="cmo-f"><svg viewBox="0 0 480 280" role="img" aria-labelledby="cmo-tt"><title id="cmo-tt">'+esc(x.t)+': dibujo en corte de cómo trabaja</title>'+
  '<defs><pattern id="cmo-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><path d="M0 0V5" stroke="#161512" stroke-width=".7"/></pattern>'+
@@ -345,7 +358,7 @@ X.V.p=function(prm){
  if(!p)return '<section class="sec pv" aria-labelledby="h-prod"><div class="w g">'+X.migas([['Pieza']])+'<div class="sh"><h1 class="t h1" id="h-prod" tabindex="-1" style="font-size:32px">Pieza no encontrada</h1></div><div class="sc"><div class="vacio"><p>Esta pieza ya no está en el catálogo en línea.</p><p>Búscala por número de parte o escríbenos: la cotizamos el mismo día hábil.</p><p><a class="lk" href="#buscar">Buscar una pieza</a></p></div></div></div></section>';
  var e=X.entrega(p,1),lg=X.logo(p.marca),mv=X.marcaVis(p.marca),otros=Math.max(0,p.total-p.cdmx),rel=relacionadas(id);
  X.ficha.ultimo=rel;
- var termo=p.datos.indexOf('Caja termoplástica')>=0;
+ var termo=p.datos.indexOf('Caja termoplástica')>=0,pesada=X.pesada?X.pesada(p):(p.kg>30||p.kg<0);
  var hoy=e.t.indexOf('hoy')>0;
  var av=p.cot?'<div><dt>Entrega</dt><dd>Te confirmamos precio y tiempo de entrega el mismo día hábil.</dd></div>'
   :'<div><dt>Existencia</dt><dd><b class="'+(p.total>0?'ok':'')+'">'+(p.total>0?p.total+(p.total===1?' pieza':' piezas'):'Sin existencia por ahora')+'</b></dd></div>'+(p.cdmx>0?'<div><dt>En CDMX</dt><dd>'+p.cdmx+' · '+(hoy?'<span data-cuenta>sale hoy si pagas antes de las 2 p.m.</span>':'sale el siguiente día hábil')+'</dd></div>':'')+(otros>0?'<div><dt>Otras sucursales</dt><dd>'+otros+' · entrega en 2 a 3 días hábiles</dd></div>':'');
@@ -362,12 +375,12 @@ X.V.p=function(prm){
  if(p.D>0)sp.push(['Diámetro exterior D',mm(p.D)]);
  if(p.B>0)sp.push(['Ancho B',mm(p.B)]);
  if(p.kg>0)sp.push(['Peso aproximado',num(p.kg)+' kg']);
- var notaEq=rel.modo==='medida'?'Mismas medidas: '+num(p.d)+' × '+num(p.D)+' × '+num(p.B)+' mm. Una por marca.':'Mismo número base: '+esc(rel.base)+'. Una por marca.';
+ var notaEq=(rel.modo==='medida'?num(p.d)+' × '+num(p.D)+' × '+num(p.B)+' mm':'Mismo número base: '+esc(rel.base))+(rel.variante?', '+esc(rel.variante):'')+'. Una por marca.';
  return '<section class="sec pv" aria-labelledby="h-prod"><div class="w g">'+X.migas([[X.grupoNom(p.grupo),'#/buscar?t='+p.grupo],[p.parte]])+
  galeria(p,mv)+
  '<div class="pi">'+(lg?'<img class="blg" src="'+lg+'" alt="'+esc(mv)+'">':'<p class="mk"><i aria-hidden="true" style="background:'+X.color(p.marca)+'"></i>'+esc(mv)+'</p>')+
  '<h1 class="h1" id="h-prod" tabindex="-1">'+esc(p.parte)+'</h1>'+(termo?'<p class="tpl">Caja termoplástica con inserto (rodamiento) de acero inoxidable</p>':'')+'<p class="de">'+esc(X.desc(p))+'</p>'+precio+'<dl class="av">'+av+'</dl>'+compra+
- '<ul class="gar">'+(p.cot?'':'<li>Envío gratis en compras desde $2,000 antes de IVA.</li>')+'<li>Factura CFDI 4.0 con tu pedido.</li><li>Pieza nueva, en su caja de marca.</li></ul></div>'+
+ '<ul class="gar">'+(p.cot?'':'<li>'+(pesada?'El envío de esta pieza se cotiza aparte; un asesor te confirma el costo.':'Envío gratis en compras desde $2,000 antes de IVA.')+'</li>')+'<li>Factura CFDI 4.0 con tu pedido.</li><li>Pieza nueva, en su caja de marca.</li></ul></div>'+
  '<div class="ficha"><h2 class="t">Ficha técnica</h2><div><dl class="sp">'+sp.map(function(x){return '<div><dt>'+esc(x[0])+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl></div></div>'+
  comoTrabaja(p)+
  carrusel('h-eq','La misma pieza en otras marcas',notaEq,rel.eq)+
@@ -448,10 +461,45 @@ function iniciaGaleria(G){
   cp.textContent=sl[i].dataset.pie;
  }
  var R=rotador(G,4000,function(){ve(i+1);},G.querySelector('.gal-pa'));
+ /* deslizar con el dedo: izquierda = siguiente foto, derecha = anterior */
+ var v=G.querySelector('.gal-v'),x0=0,y0=0,dn=false;
+ v.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse')return;dn=true;x0=e.clientX;y0=e.clientY;});
+ v.addEventListener('pointercancel',function(){dn=false;});
+ v.addEventListener('pointerup',function(e){
+  if(!dn)return;dn=false;
+  var dx=e.clientX-x0,dy=e.clientY-y0;
+  if(Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.5){ve(i+(dx<0?1:-1));R.programa();}
+ });
  th.forEach(function(b){b.addEventListener('click',function(){ve(+b.dataset.k);R.programa();});});
+}
+/* Los rótulos del dibujo miden 17 unidades en celular (≥ 12 px reales); los que no caben en el ancho
+   del dibujo se parten en varias líneas. Los de la franja de abajo crecen hacia arriba. */
+function ajustaTextos(F){
+ var sv=F.querySelector('svg');if(!sv||!sv.getBBox)return;
+ var W=480,H=280,M=4;
+ sv.querySelectorAll('text').forEach(function(t){
+  var o=t.getAttribute('data-o');if(o===null){o=t.textContent;t.setAttribute('data-o',o);}
+  while(t.firstChild)t.removeChild(t.firstChild);t.appendChild(document.createTextNode(o));
+  var x=+t.getAttribute('x'),y=+t.getAttribute('y'),an=t.getAttribute('text-anchor')||'start';
+  var av=an==='end'?x-M:an==='middle'?2*Math.min(x-M,W-M-x):W-M-x;
+  if(t.getComputedTextLength()<=av)return;
+  var pal=o.split(' '),ls=[],cur='',k;
+  for(k=0;k<pal.length;k++){
+   var n=cur?cur+' '+pal[k]:pal[k];t.textContent=n;
+   if(cur&&t.getComputedTextLength()>av){ls.push(cur);cur=pal[k];}else cur=n;
+  }
+  ls.push(cur);
+  var lh=(parseFloat(getComputedStyle(t).fontSize)||12.5)*1.15,y0=y>=H-44?y-(ls.length-1)*lh:y;
+  while(t.firstChild)t.removeChild(t.firstChild);
+  ls.forEach(function(l,j){var ts=document.createElementNS('http://www.w3.org/2000/svg','tspan');ts.setAttribute('x',x);ts.setAttribute('y',f2(y0+j*lh));ts.textContent=l;t.appendChild(ts);});
+ });
 }
 function iniciaDibujo(F){
  var pa=F.querySelector('.cmo-pa'),off=false;
+ ajustaTextos(F);
+ var mq=window.matchMedia('(max-width:520px)');
+ if(mq.addEventListener)mq.addEventListener('change',function(){ajustaTextos(F);});
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(F.isConnected)ajustaTextos(F);});
  function boton(){pa.hidden=quieto.matches;pa.classList.toggle('is-off',off);pa.querySelector('span').textContent=off?'Reanudar':'Pausar';pa.setAttribute('aria-label',(off?'Reanudar':'Pausar')+' la animación');}
  pa.addEventListener('click',function(){off=!off;F.classList.toggle('is-pausa',off);boton();});
  boton();

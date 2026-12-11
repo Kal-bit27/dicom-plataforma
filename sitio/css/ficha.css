@@ -6,11 +6,17 @@
 .pg .fx-pa.is-off .i-re{display:block}
 .pg .fx-pa.is-off .i-pa{display:none}
 
+/* bloque "Se cotiza con un asesor": base.css le aplica .pg .cz (la franja de cotización de la portada,
+   con margen negativo y relleno); aquí se anula para que quede alineado con el resto de la columna */
+.pg .pi .pr.cz,.pg .pi .buy.cz{grid-column:auto;margin:0;padding:0;background:none;border-top:0}
+.pg .pi .buy.cz{margin-top:16px}
+.pg .pi .buy.cz .wz{margin-top:0;max-width:none}
+
 /* nota de chumacera termoplástica, junto al nombre */
 .pg .pi .tpl{margin-top:12px;padding:8px 12px;border-left:3px solid #11754D;background:#FFFFFF;font-size:15px;font-weight:500;line-height:1.35;max-width:28em}
 
 /* 1. galería de fotos: las fotos se encienden una sobre otra */
-.pg .gal-v{display:grid}
+.pg .gal-v{display:grid;touch-action:pan-y}
 .pg .gal-s{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s}
 .pg .gal-s.on{opacity:1;visibility:visible;transition:opacity .6s ease}
 .pg .gal-k{display:flex;align-items:stretch;border-top:1px solid #CFCAC0}
@@ -97,7 +103,7 @@
 @media (max-width:520px){
 .pg .gal-m{width:60px;height:60px}
 .pg .gal-k .fx-pa{min-height:60px;padding:0 12px}
-.pg .cmo svg text{font-size:14px}
+.pg .cmo svg text{font-size:17px}
 }
 @media (prefers-reduced-motion: reduce){
 .pg .gal-s,.pg .gal-s.on{transition:none}
