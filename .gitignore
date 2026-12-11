@@ -4,3 +4,4 @@ node_modules/
 !.env.ejemplo
 *.zip
 __pycache__/
+sitio/dist/
