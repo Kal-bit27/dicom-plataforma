@@ -1,0 +1,64 @@
+# Actualiza el catalogo del sitio con el archivo de existencias de DIBSA.
+name: Actualizar catalogo DIBSA
+
+on:
+  schedule:
+    # Horas en UTC. Mexico centro es UTC-6 todo el año.
+    - cron: '0 15 * * 1-5'  # 9:00 de lunes a viernes
+    - cron: '0 21 * * 1-5'  # 15:00 de lunes a viernes
+    - cron: '0 1 * * 2-6'   # 19:00 de lunes a viernes (01:00 UTC del dia siguiente)
+  workflow_dispatch: {}      # tambien se puede correr a mano
+
+# Necesario para que el trabajo pueda guardar datos.json en el repositorio.
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Bajar el codigo del repositorio.
+      - uses: actions/checkout@v4
+
+      # 2. Instalar Node 22 (corre TypeScript directo, sin dependencias).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 3. Descargar el archivo de DIBSA a un temporal. Si falla, el trabajo se detiene.
+      - name: Descargar stock.csv
+        run: |
+          curl --fail --retry 3 --silent --show-error \
+            -o "$RUNNER_TEMP/stock.csv" \
+            https://dibsamexico.com/wp-content/stock.csv
+
+      # 4. Revisar que el archivo sea valido antes de usarlo: pesa mas de 1 MB
+      #    y la primera linea trae ID_PRODUCTO. Si no, el trabajo falla y datos.json no cambia.
+      - name: Validar archivo
+        run: |
+          tamano=$(stat -c %s "$RUNNER_TEMP/stock.csv")
+          if [ "$tamano" -le 1048576 ]; then
+            echo "El archivo pesa solo $tamano bytes; se esperaba mas de 1 MB." >&2
+            exit 1
+          fi
+          if ! head -n 1 "$RUNNER_TEMP/stock.csv" | grep -q 'ID_PRODUCTO'; then
+            echo "La primera linea no contiene ID_PRODUCTO." >&2
+            exit 1
+          fi
+
+      # 5. Generar el catalogo del sitio a partir del archivo.
+      - name: Generar sitio/datos.json
+        run: node src/catalogo/exportar-cli.ts "$RUNNER_TEMP/stock.csv" sitio/datos.json
+
+      # 6. Guardar y subir datos.json solo si cambio.
+      - name: Guardar cambios
+        run: |
+          if git diff --quiet -- sitio/datos.json; then
+            echo "Sin cambios en el catalogo."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sitio/datos.json
+          git commit -m "Actualizar catalogo desde DIBSA"
+          git push

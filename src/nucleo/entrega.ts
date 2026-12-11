@@ -1,5 +1,6 @@
 import {
-  HORA_CORTE_ENVIO, MARCAS_SOLO_CONSULTA, PESO_MAXIMO_ENVIO_GRATIS_KG, ZONA_HORARIA,
+  COSTO_ENVIO, HORA_CORTE_ENVIO, MARCAS_SOLO_CONSULTA, MINIMO_ENVIO_GRATIS,
+  PESO_MAXIMO_ENVIO_GRATIS_KG, ZONA_HORARIA,
 } from './configuracion.ts';
 import { normalizarMarca } from './precios.ts';
 
@@ -52,4 +53,47 @@ export type AvisoEnvio = 'ENVIO_GRATIS' | 'ENVIO_A_COTIZAR' | 'PESO_POR_CONFIRMA
 export function avisoDeEnvio(pesoKg: number | null | undefined): AvisoEnvio {
   if (pesoKg == null) return 'PESO_POR_CONFIRMAR';
   return pesoKg <= PESO_MAXIMO_ENVIO_GRATIS_KG ? 'ENVIO_GRATIS' : 'ENVIO_A_COTIZAR';
+}
+
+// Cuenta regresiva para el corte de envio (hora de Mexico, lunes a viernes).
+export function tiempoParaCorte(ahora: Date): {
+  saleHoy: boolean; minutosRestantes: number; siguienteSalida: 'HOY' | 'SIGUIENTE_DIA_HABIL';
+} {
+  const { dia, hora, minuto } = horaLocal(ahora);
+  const minutos = HORA_CORTE_ENVIO * 60 - (hora * 60 + minuto);
+  const saleHoy = esDiaHabil(dia) && minutos > 0;
+  return {
+    saleHoy,
+    minutosRestantes: saleHoy ? minutos : 0,
+    siguienteSalida: saleHoy ? 'HOY' : 'SIGUIENTE_DIA_HABIL',
+  };
+}
+
+export interface RenglonEnvio { precio: number; cantidad: number; pesoKg?: number | null }
+
+export interface EnvioDelPedido {
+  tipo: 'GRATIS' | 'COBRADO' | 'A_COTIZAR';
+  costo: number;
+  subtotal: number;          // antes de IVA
+  faltaParaGratis: number;
+  avance: number;            // 0 a 1 hacia el minimo de envio gratis
+}
+
+const aCentavos = (n: number) => Math.round(n * 100) / 100;
+
+// Envio gratis desde el minimo; si alguna pieza pesa mas del tope se cotiza aparte.
+// Peso desconocido cuenta como ligero.
+export function envioDelPedido(renglones: RenglonEnvio[]): EnvioDelPedido {
+  const subtotal = aCentavos(renglones.reduce((t, r) => t + r.precio * r.cantidad, 0));
+  const avance = Math.min(1, subtotal / MINIMO_ENVIO_GRATIS);
+  const pesado = renglones.some((r) => r.pesoKg != null && r.pesoKg > PESO_MAXIMO_ENVIO_GRATIS_KG);
+  if (pesado) return { tipo: 'A_COTIZAR', costo: 0, subtotal, faltaParaGratis: 0, avance };
+  if (subtotal >= MINIMO_ENVIO_GRATIS) return { tipo: 'GRATIS', costo: 0, subtotal, faltaParaGratis: 0, avance };
+  return {
+    tipo: 'COBRADO',
+    costo: renglones.length === 0 ? 0 : COSTO_ENVIO,
+    subtotal,
+    faltaParaGratis: aCentavos(MINIMO_ENVIO_GRATIS - subtotal),
+    avance,
+  };
 }

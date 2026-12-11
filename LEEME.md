@@ -6,11 +6,12 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 
 | Archivo | Qué hace |
 | --- | --- |
-| `src/nucleo/configuracion.ts` | Valores de negocio: factores por marca, IVA, corte de envío, tope de 35 kg, horario de actualización |
+| `src/nucleo/configuracion.ts` | Valores de negocio: factores por marca, IVA, corte de envío, envío gratis desde $2,000, tope de 30 kg, horario de actualización |
 | `src/nucleo/precios.ts` | Costo (precio DIBSA × factor), precio de venta, IVA y utilidad por producto y por pedido |
-| `src/nucleo/entrega.ts` | Avisos "se envía hoy", "mayor tiempo de entrega", "consultar", y envío gratis |
+| `src/nucleo/entrega.ts` | Avisos "se envía hoy", "mayor tiempo de entrega", "consultar", cuenta regresiva del corte y cálculo del envío (gratis desde $2,000 antes de IVA; piezas de más de 30 kg se cotizan aparte) |
 | `src/nucleo/importar-dibsa.ts` | Lee el archivo de DIBSA, une repetidos, deduce categoría y decide el horario de actualización |
 | `db/esquema.sql` | Estructura de la base de datos (PostgreSQL / Supabase), con bitácora de inventario |
+| `.github/workflows/actualizar-dibsa.yml` | Actualización automática del catálogo desde DIBSA (ver abajo) |
 | `pruebas/nucleo.test.ts` | Pruebas automáticas de todas las reglas |
 | `src/pagos/configuracion-pagos.ts` | Lee las variables de entorno del cobro y los correos (ver `.env.ejemplo`) |
 | `src/pagos/mercadopago.ts` | Mercado Pago Checkout Pro: crea la liga de pago (total con IVA, MXN), consulta pagos y valida la firma de las notificaciones |
@@ -21,6 +22,14 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | `src/pagos/pedidos.ts` | Pedido y repositorio en memoria (la base de datos llega con Supabase) |
 | `src/pagos/servidor-prueba.ts` | Servidor local con un pedido de ejemplo para probar un pago en el entorno de pruebas |
 | `pruebas/pagos.test.ts` | Pruebas del cobro, sin conexión a internet |
+
+## Actualización automática desde DIBSA
+
+- GitHub Actions descarga el archivo de existencias de DIBSA de lunes a viernes a las 9:00, 15:00 y 19:00 (hora del centro de México).
+- Si la descarga falla, pesa menos de 1 MB o no trae la columna `ID_PRODUCTO`, el proceso se detiene y `sitio/datos.json` no se toca.
+- Si todo sale bien, genera `sitio/datos.json` y lo guarda en el repositorio solo cuando cambió.
+- Para correrla a mano: pestaña Actions > "Actualizar catálogo DIBSA" > Run workflow.
+- El horario está en UTC dentro del archivo; México centro no usa horario de verano, así que no cambia durante el año.
 
 ## Cómo probar
 

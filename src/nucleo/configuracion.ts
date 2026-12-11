@@ -42,10 +42,17 @@ export const SUCURSALES = [
 
 export const ZONA_HORARIA = 'America/Mexico_City';
 export const HORA_CORTE_ENVIO = 14; // pedidos pagados antes de las 2:00 pm salen hoy
-export const PESO_MAXIMO_ENVIO_GRATIS_KG = 35;
 
-// Actualizacion desde DIBSA: lunes a viernes, dentro de 8:00-18:00.
-export const HORAS_SINCRONIZACION = [8, 12, 16];
+// Envio: se cobra, y es gratis cuando el subtotal (antes de IVA) llega al minimo.
+// Si el pedido incluye una pieza de mas de 30 kg, el envio se cotiza aparte.
+export const MINIMO_ENVIO_GRATIS = 2000; // MXN, subtotal antes de IVA
+export const PESO_MAXIMO_ENVIO_GRATIS_KG = 30;
+// PROVISIONAL: falta confirmar con la duena el costo de envio.
+export const COSTO_ENVIO = 199; // MXN
+
+// Actualizacion desde DIBSA: lunes a viernes a las 9:00, 15:00 y 19:00
+// (hora del centro de Mexico).
+export const HORAS_SINCRONIZACION = [9, 15, 19];
 export const URL_ARCHIVO_DIBSA = 'https://dibsamexico.com/wp-content/stock.csv';
 
 // Codigos con "/". false: solo se ignoran los de serie/diametro en mm (60/22,

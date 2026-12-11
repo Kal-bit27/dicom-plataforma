@@ -155,8 +155,8 @@ export function importarDibsa(textoCsv: string): ResultadoImportacion {
 }
 
 // La actualizacion solo corre de lunes a viernes a las horas configuradas
-// (hora del centro de Mexico). Un programador la invoca cada hora y esta
-// funcion decide si toca.
+// (hora del centro de Mexico: 9:00, 15:00 y 19:00). Un programador la invoca
+// cada hora y esta funcion decide si toca.
 export function tocaSincronizar(ahora: Date, horas = HORAS_SINCRONIZACION): boolean {
   const { dia, hora } = horaLocal(ahora);
   return esDiaHabil(dia) && horas.includes(hora);

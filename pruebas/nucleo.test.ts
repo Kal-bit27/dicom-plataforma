@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { avisoDeEntrega, avisoDeEnvio } from '../src/nucleo/entrega.ts';
+import { avisoDeEntrega, avisoDeEnvio, envioDelPedido, tiempoParaCorte } from '../src/nucleo/entrega.ts';
 import { categoriaDe, claveDeBusqueda, importarDibsa, leerCsv, tocaSincronizar } from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio, factorDeMarca, utilidadDePedido } from '../src/nucleo/precios.ts';
 
@@ -70,11 +70,40 @@ test('Martin siempre es consultar', () => {
   assert.equal(avisoDeEntrega({ marca: 'Martin', cantidad: 1, existenciaLocal: 9, existenciaTotal: 9, ahora: VIERNES_10AM }), 'CONSULTAR');
 });
 
-test('envio gratis hasta 35 kg', () => {
+test('aviso de envio: gratis hasta 30 kg', () => {
   assert.equal(avisoDeEnvio(0.13), 'ENVIO_GRATIS');
-  assert.equal(avisoDeEnvio(35), 'ENVIO_GRATIS');
-  assert.equal(avisoDeEnvio(35.1), 'ENVIO_A_COTIZAR');
+  assert.equal(avisoDeEnvio(30), 'ENVIO_GRATIS');
+  assert.equal(avisoDeEnvio(30.01), 'ENVIO_A_COTIZAR');
   assert.equal(avisoDeEnvio(null), 'PESO_POR_CONFIRMAR');
+});
+
+test('envio del pedido: limites de 2,000 MXN y 30 kg', () => {
+  const uno = (precio: number, pesoKg?: number | null) => [{ precio, cantidad: 1, pesoKg }];
+  const a = envioDelPedido(uno(1999.99));
+  assert.equal(a.tipo, 'COBRADO');
+  assert.equal(a.costo, 199);
+  assert.equal(a.faltaParaGratis, 0.01);
+  assert.ok(a.avance < 1 && a.avance > 0.99);
+  const b = envioDelPedido(uno(2000));
+  assert.deepEqual(b, { tipo: 'GRATIS', costo: 0, subtotal: 2000, faltaParaGratis: 0, avance: 1 });
+  // cantidades multiplican; peso desconocido cuenta como ligero
+  assert.equal(envioDelPedido([{ precio: 500, cantidad: 4, pesoKg: null }]).tipo, 'GRATIS');
+  assert.equal(envioDelPedido(uno(2500, 30)).tipo, 'GRATIS');
+  const c = envioDelPedido(uno(2500, 30.01));
+  assert.deepEqual(c, { tipo: 'A_COTIZAR', costo: 0, subtotal: 2500, faltaParaGratis: 0, avance: 1 });
+  assert.equal(envioDelPedido(uno(100, 31)).tipo, 'A_COTIZAR');
+  assert.deepEqual(envioDelPedido([]), { tipo: 'COBRADO', costo: 0, subtotal: 0, faltaParaGratis: 2000, avance: 0 });
+});
+
+test('cuenta regresiva del corte de envio', () => {
+  // 2026-11-16 es lunes; Mexico centro es UTC-6 todo el año
+  assert.deepEqual(tiempoParaCorte(new Date('2026-11-16T18:00:00Z')), { saleHoy: true, minutosRestantes: 120, siguienteSalida: 'HOY' });
+  assert.deepEqual(tiempoParaCorte(new Date('2026-11-16T19:59:00Z')), { saleHoy: true, minutosRestantes: 1, siguienteSalida: 'HOY' });
+  assert.deepEqual(tiempoParaCorte(new Date('2026-11-16T20:00:00Z')), { saleHoy: false, minutosRestantes: 0, siguienteSalida: 'SIGUIENTE_DIA_HABIL' });
+  assert.equal(tiempoParaCorte(new Date('2026-11-14T18:00:00Z')).saleHoy, false); // sabado
+  assert.equal(tiempoParaCorte(new Date('2026-11-15T18:00:00Z')).saleHoy, false); // domingo
+  // 03:00 UTC del sabado sigue siendo viernes 21:00 en Mexico: ya paso el corte
+  assert.equal(tiempoParaCorte(new Date('2026-11-14T03:00:00Z')).saleHoy, false);
 });
 
 test('busqueda tolera guiones y espacios', () => {
@@ -131,11 +160,12 @@ test('importacion de DIBSA', () => {
   assert.equal(r.productos.find((p) => p.marca === 'ISB')!.existenciaDesdeInventarioPropio, true);
 });
 
-test('horario de actualizacion: lunes a viernes 8, 12 y 16 h', () => {
-  assert.equal(tocaSincronizar(mx('2026-11-13T08:05:00')), true);
-  assert.equal(tocaSincronizar(mx('2026-11-13T12:00:00')), true);
-  assert.equal(tocaSincronizar(mx('2026-11-13T16:30:00')), true);
-  assert.equal(tocaSincronizar(mx('2026-11-13T10:00:00')), false);
-  assert.equal(tocaSincronizar(mx('2026-11-13T19:00:00')), false);
-  assert.equal(tocaSincronizar(mx('2026-11-14T08:00:00')), false); // sabado
+test('horario de actualizacion: lunes a viernes 9, 15 y 19 h', () => {
+  assert.equal(tocaSincronizar(mx('2026-11-13T09:05:00')), true);
+  assert.equal(tocaSincronizar(mx('2026-11-13T15:00:00')), true);
+  assert.equal(tocaSincronizar(mx('2026-11-13T19:30:00')), true);
+  assert.equal(tocaSincronizar(mx('2026-11-13T08:00:00')), false);
+  assert.equal(tocaSincronizar(mx('2026-11-13T12:00:00')), false);
+  assert.equal(tocaSincronizar(mx('2026-11-13T16:00:00')), false);
+  assert.equal(tocaSincronizar(mx('2026-11-14T09:00:00')), false); // sabado
 });
