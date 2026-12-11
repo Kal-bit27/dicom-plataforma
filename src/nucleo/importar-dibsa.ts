@@ -1,6 +1,6 @@
 import {
   CATEGORIAS_MARTIN_PERMITIDAS, HORAS_SINCRONIZACION, HORAS_SINCRONIZACION_SABADO, MARCAS_INVENTARIO_PROPIO,
-  MARCAS_SOLO_CONSULTA, SUCURSALES, SUCURSAL_LOCAL,
+  MARCAS_NO_PUBLICAR, MARCAS_SOLO_CONSULTA, SUCURSALES, SUCURSAL_LOCAL,
 } from './configuracion.ts';
 import { esDiaHabil, horaLocal } from './entrega.ts';
 import { leerNomenclatura, type Nomenclatura } from './nomenclatura.ts';
@@ -95,6 +95,7 @@ export interface ProductoDibsa {
   medidas?: Nomenclatura['medidas'];
   codigoParaMedidas?: string;            // 52xx/53xx usan las medidas de 32xx/33xx
   codigoSchaeffler?: string;             // H 3124.403 -> H3124X403
+  pesoKg?: number;                       // peso propio (flechas cortadas); < 0 = envio por cotizar
 }
 
 export interface ResultadoImportacion {
@@ -134,10 +135,13 @@ export function importarDibsa(textoCsv: string, limites: LimitesImportacion = {}
   filas.forEach((f, i) => {
     const numeroDeParte = (f.ID_PRODUCTO ?? '').trim();
     const marca = normalizarMarca(f.MARCA ?? '');
-    const precioDibsa = Number(f.PRECIO_UNITARIO);
+    // Sin precio (vacio o 0) no es un error: la pieza se conserva con precio 0
+    // y, si tiene existencia, se publica como "precio no disponible en linea".
+    const textoPrecio = (f.PRECIO_UNITARIO ?? '').trim();
+    const precioDibsa = textoPrecio === '' ? 0 : Number(textoPrecio);
     if (!numeroDeParte || !marca) return void descartados.push({ renglon: i + 2, motivo: 'Sin numero de parte o marca' });
-    if (!(precioDibsa > 0)) return void descartados.push({ renglon: i + 2, motivo: 'Precio no valido', numeroDeParte });
-    if (precioDibsa < precioMinimo) return void descartados.push({ renglon: i + 2, motivo: `Precio menor a $${precioMinimo}`, numeroDeParte });
+    if (!(precioDibsa >= 0)) return void descartados.push({ renglon: i + 2, motivo: 'Precio no valido', numeroDeParte });
+    if (precioDibsa > 0 && precioDibsa < precioMinimo) return void descartados.push({ renglon: i + 2, motivo: `Precio menor a $${precioMinimo}`, numeroDeParte });
 
     const existencias: Record<string, number> = {};
     for (const s of SUCURSALES) existencias[s] = entero(f[s] ?? '0');
@@ -168,29 +172,42 @@ export function importarDibsa(textoCsv: string, limites: LimitesImportacion = {}
       }
       return;
     }
-    porLlave.set(llave, {
-      numeroDeParte, clave: claveDeBusqueda(numeroDeParte), marca, descripcion,
-      precioDibsa, existencias,
-      existenciaLocal: 0, existenciaTotal: 0,
-      existenciaDesdeInventarioPropio: MARCAS_INVENTARIO_PROPIO.has(marca),
-      soloConsulta: MARCAS_SOLO_CONSULTA.has(marca),
-      publicar: nom.publicar, motivoNoPublicar: nom.motivoNoPublicar, renglonesUnidos: 1,
-      otrosNombres: [], tipo: nom.tipo, datos: nom.datos, medidas: nom.medidas,
-      codigoParaMedidas: nom.codigoParaMedidas, codigoSchaeffler: nom.codigoSchaeffler,
-      categoria: nom.categoria ?? '',
-    });
+    porLlave.set(llave, productoNuevo(numeroDeParte, marca, descripcion, precioDibsa, existencias, nom));
   });
 
   const productos = [...porLlave.values()];
-  for (const p of productos) {
-    p.categoria ||= categoriaDe(p.descripcion);
-    p.existenciaLocal = p.existencias[SUCURSAL_LOCAL];
-    p.existenciaTotal = SUCURSALES.reduce((a, s) => a + p.existencias[s], 0);
-    if (p.soloConsulta && p.publicar && !CATEGORIAS_MARTIN_PERMITIDAS.has(p.categoria)) {
-      p.publicar = false; p.motivoNoPublicar = 'Martin: solo bujes, poleas y catarinas';
-    }
-  }
+  for (const p of productos) completarProducto(p);
   return { productos, renglonesLeidos: filas.length, descartados, repetidosUnidos };
+}
+
+function productoNuevo(
+  numeroDeParte: string, marca: string, descripcion: string, precioDibsa: number,
+  existencias: Record<string, number>, nom: Nomenclatura,
+): ProductoDibsa {
+  return {
+    numeroDeParte, clave: claveDeBusqueda(numeroDeParte), marca, descripcion,
+    precioDibsa, existencias,
+    existenciaLocal: 0, existenciaTotal: 0,
+    existenciaDesdeInventarioPropio: MARCAS_INVENTARIO_PROPIO.has(marca),
+    soloConsulta: MARCAS_SOLO_CONSULTA.has(marca),
+    publicar: nom.publicar, motivoNoPublicar: nom.motivoNoPublicar, renglonesUnidos: 1,
+    otrosNombres: [], tipo: nom.tipo, datos: nom.datos, medidas: nom.medidas,
+    codigoParaMedidas: nom.codigoParaMedidas, codigoSchaeffler: nom.codigoSchaeffler,
+    categoria: nom.categoria ?? '',
+  };
+}
+
+// Categoria, existencias sumadas y marcas que no se publican.
+function completarProducto(p: ProductoDibsa): void {
+  p.categoria ||= categoriaDe(p.descripcion);
+  p.existenciaLocal = p.existencias[SUCURSAL_LOCAL];
+  p.existenciaTotal = SUCURSALES.reduce((a, s) => a + p.existencias[s], 0);
+  if (p.soloConsulta && p.publicar && !CATEGORIAS_MARTIN_PERMITIDAS.has(p.categoria)) {
+    p.publicar = false; p.motivoNoPublicar = 'Martin: solo bujes, poleas y catarinas';
+  }
+  if (p.publicar && MARCAS_NO_PUBLICAR.has(p.marca)) {
+    p.publicar = false; p.motivoNoPublicar = 'Marca que no se publica';
+  }
 }
 
 // Existencia de ISB desde su propio archivo (inventario de DICOM en CDMX). El
@@ -221,7 +238,7 @@ export interface ResultadoExistenciaIsb {
   numerosIsb: number;            // numeros de parte de la marca ISB en el archivo
   conExistenciaDelArchivo: number; // piezas ISB de DIBSA encontradas en el archivo
   sinRenglonIsb: number;         // piezas ISB de DIBSA que no estan en el archivo (quedan en 0)
-  soloEnIsb: number;             // numeros de parte del archivo sin precio en DIBSA (no se exportan)
+  soloEnIsb: number;             // numeros de parte del archivo sin precio en DIBSA (con existencia: precio 0)
   soloEnIsbConExistencia: number;
 }
 
@@ -233,13 +250,16 @@ export function aplicarExistenciaIsb(
     throw new Error('El archivo de ISB no trae las columnas ID_PRODUCTO y EXISTENCIA');
   }
   const exactos = new Map<string, number>();
+  const renglones = new Map<string, { marca: string; descripcion: string }>();
   for (const f of filas) {
-    if (!MARCAS_INVENTARIO_PROPIO.has(normalizarMarca(f.MARCA ?? ''))) continue;
+    const marca = normalizarMarca(f.MARCA ?? '');
+    if (!MARCAS_INVENTARIO_PROPIO.has(marca)) continue;
     const id = (f.ID_PRODUCTO ?? '').trim().toUpperCase();
     if (!id) continue;
     // Una existencia fuera del limite no es confiable: cuenta como 0.
     const n = cantidad(f.EXISTENCIA ?? '');
     exactos.set(id, Math.max(exactos.get(id) ?? 0, n > existenciaMaxima ? 0 : n));
+    if (!renglones.has(id)) renglones.set(id, { marca, descripcion: (f.DESCRIPCION ?? '').trim() });
   }
   if (!exactos.size) throw new Error('El archivo de ISB no trae renglones de la marca ISB');
   const niveles = NIVELES_CRUCE_ISB.map((llave) => {
@@ -271,6 +291,24 @@ export function aplicarExistenciaIsb(
   });
 
   const sobrantes = [...exactos.keys()].filter((id) => !usados.has(id));
+  // Piezas que solo estan en el archivo de ISB y tienen existencia: no tienen
+  // precio de DIBSA, asi que entran con precio 0 ("precio no disponible en
+  // linea"). Los renglones con la misma clave son la misma pieza: la menor
+  // existencia, para no prometer de mas.
+  const soloIsb = new Map<string, string[]>();
+  for (const id of sobrantes) soloIsb.set(claveIsb(id), [...(soloIsb.get(claveIsb(id)) ?? []), id]);
+  for (const ids of soloIsb.values()) {
+    const n = Math.min(...ids.map((id) => exactos.get(id)!));
+    if (!(n > 0)) continue;
+    const { marca, descripcion } = renglones.get(ids[0])!;
+    const existencias: Record<string, number> = {};
+    for (const s of SUCURSALES) existencias[s] = s === SUCURSAL_LOCAL ? n : 0;
+    const nom = leerNomenclatura(ids[0], marca, categoriaDe(descripcion), descripcion);
+    const p = productoNuevo(ids[0], marca, descripcion, 0, existencias, nom);
+    p.otrosNombres = ids.slice(1);
+    completarProducto(p);
+    resultado.push(p);
+  }
   return {
     productos: resultado, numerosIsb: exactos.size, conExistenciaDelArchivo, sinRenglonIsb,
     soloEnIsb: sobrantes.length,

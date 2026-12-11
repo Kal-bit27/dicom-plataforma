@@ -79,7 +79,10 @@ if (rutaIsb) {
   const { productos: conIsb, ...resumenIsb } = aplicarExistenciaIsb(productos, readFileSync(rutaIsb, 'utf8'));
   productos = conIsb;
   isb = resumenIsb;
-  if (isb.soloEnIsb) console.error(`Aviso: ${isb.soloEnIsb} numeros de parte del archivo de ISB no estan en DIBSA (sin precio): no se exportan`);
+  if (isb.soloEnIsb) {
+    console.error(`Aviso: ${isb.soloEnIsb} numeros de parte del archivo de ISB no estan en DIBSA (sin precio); `
+      + `${isb.soloEnIsbConExistencia} con existencia salen como "precio no disponible en linea"`);
+  }
 } else {
   console.error('Aviso: sin --isb, la existencia de ISB se toma del archivo de DIBSA');
 }
@@ -133,12 +136,13 @@ if (fallosMedidas) console.error(`Aviso: medidasIso fallo en ${fallosMedidas} nu
 
 // Resumen para revisar
 const porGrupo: Record<string, { piezas: number; cotizar: number }> = {};
-let cotizar = 0, conMedidas = 0, conPeso = 0, pesoPorConfirmar = 0;
+let cotizar = 0, sinPrecio = 0, conMedidas = 0, conPeso = 0, pesoPorConfirmar = 0;
 for (const r of catalogo.cat) {
   const g = catalogo.tipos[(r[2] as number | undefined) ?? 0][0];
   porGrupo[g] ??= { piezas: 0, cotizar: 0 };
   porGrupo[g].piezas++;
   if (r[11] === 1) { porGrupo[g].cotizar++; cotizar++; }
+  if (r[11] === 2) sinPrecio++;
   if (((r[8] as number | undefined) ?? 0) > 0) conMedidas++;
   if (((r[9] as number | undefined) ?? 0) > 0) conPeso++;
   if (((r[9] as number | undefined) ?? 0) < 0) pesoPorConfirmar++;
@@ -146,7 +150,7 @@ for (const r of catalogo.cat) {
 console.log(JSON.stringify({
   salida, bytes: Buffer.byteLength(json), fecha: catalogo.fecha, piezas: catalogo.cat.length,
   marcas: catalogo.marcas.length, tipos: catalogo.tipos.length, datos: catalogo.datos.length,
-  cotizar, conMedidas, conPeso, pesoPorConfirmar, isb, renglonesLeidos, descartados: descartados.length,
+  cotizar, sinPrecio, conMedidas, conPeso, pesoPorConfirmar, isb, renglonesLeidos, descartados: descartados.length,
   top: catalogo.top.map((i) => `${catalogo.marcas[catalogo.cat[i][1] as number]} ${catalogo.cat[i][0]}`),
   porGrupo,
 }, null, 2));

@@ -34,6 +34,9 @@ export const URL_ARCHIVO_ISB = 'https://italiarodamientos.com/wp-content/stock-i
 
 // Marcas que no se venden directo: se muestran con "Consultar tiempo de entrega".
 export const MARCAS_SOLO_CONSULTA = new Set(['MARTIN']);
+// Marcas que nunca se publican ni se venden en el portal (pedido de la duena
+// el 2026-12-11: "Chrome Steel que no aparezca en el portal").
+export const MARCAS_NO_PUBLICAR = new Set(['CROMSTEEL']);
 // De Martin solo se publica lo comun.
 export const CATEGORIAS_MARTIN_PERMITIDAS = new Set(['BUJE', 'POLEA', 'CATARINA']);
 

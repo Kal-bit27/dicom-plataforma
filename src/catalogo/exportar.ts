@@ -8,6 +8,7 @@ import { PESO_MAXIMO_ENVIO_GRATIS_KG } from '../nucleo/configuracion.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { claveDeBusqueda, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../nucleo/precios.ts';
+import { aplicarLargos } from './largos.ts';
 import type { MedidasEstimadas } from './medidas-iso.ts';
 import {
   AGUJERO_MINIMO_CHUMACERA_GRANDE_MM, AGUJERO_MINIMO_RODAMIENTO_GRANDE_MM, DATO_CAJA_TERMOPLASTICA,
@@ -108,6 +109,38 @@ export function esConceptoDeCobro(p: ProductoDibsa): boolean {
     || RE_CONCEPTO_DESCRIPCION.test(p.descripcion.toUpperCase());
 }
 
+// Carros de guia lineal INA: se muestran con espacio y guiones (pedido de la
+// duena: "KWVE 20-G3-V1"); el cliente los encuentra tambien escribiendolos
+// juntos (la busqueda ignora espacios y guiones) y el nombre original queda
+// como otro nombre, que el servidor tambien acepta. Los que no siguen el patron
+// (KITKWVE15-B-4000, RWU25E-HG2V3) no cambian.
+const RE_CARRO = /^(KWVE|KWSE|KWE|RWU)(\d+)([A-Z]*?)(G\d)(V\d)$/;
+export function nombreDeCarro(numeroDeParte: string): string | null {
+  const m = RE_CARRO.exec(numeroDeParte.trim().toUpperCase());
+  if (!m) return null;
+  const [, serie, tamano, letras, g, v] = m;
+  return `${serie} ${[tamano, letras, g, v].filter(Boolean).join('-')}`;
+}
+
+// Ajustes a la lista de productos antes de poner precios; los mismos para la
+// pagina (exportarCatalogo) y para el servidor (catalogoDesdeProductos).
+export function prepararProductos(productos: ProductoDibsa[]): ProductoDibsa[] {
+  return aplicarLargos(productos).map((p) => {
+    const nombre = nombreDeCarro(p.numeroDeParte);
+    if (!nombre) return p;
+    return { ...p, numeroDeParte: nombre, otrosNombres: [p.numeroDeParte, ...p.otrosNombres] };
+  });
+}
+
+// cot del catalogo: 1 = se cotiza con un asesor; 2 = sin precio de DIBSA pero
+// con existencia ("precio no disponible en linea; escribenos para cotizar").
+export const COT_ASESOR = 1;
+export const COT_SIN_PRECIO = 2;
+export function tipoCotizacion(p: ProductoDibsa, grupo: Grupo): 0 | 1 | 2 {
+  if (soloCotizar(p, grupo)) return COT_ASESOR;
+  return p.precioDibsa > 0 ? 0 : COT_SIN_PRECIO;
+}
+
 const redondear = (n: number, decimales: number) => Number(n.toFixed(decimales));
 const medidaValida = (m: Medidas | null | undefined): m is Medidas =>
   !!m && [m.d, m.D, m.B].every((x) => Number.isFinite(x) && x > 0) && m.D > m.d;
@@ -153,8 +186,9 @@ export function pesoParaEnvio(
   p: ProductoDibsa, grupo: Grupo, kgAproximado: number, precioVenta: number,
   opciones: Pick<OpcionesExportar, 'estimadas'> = {},
 ): number {
-  if (kgAproximado > 0) return kgAproximado;
   // Sin precio (solo se cotiza) no se vende en linea: el envio no aplica.
+  if (p.pesoKg !== undefined && p.pesoKg !== 0) return precioVenta > 0 ? p.pesoKg : 0;
+  if (kgAproximado > 0) return kgAproximado;
   if (!(precioVenta > 0)) return 0;
   return esPiezaGrande(p, grupo, precioVenta, opciones) ? PESO_POR_CONFIRMAR_KG : 0;
 }
@@ -238,7 +272,7 @@ const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const esVacio = (x: unknown) => x === 0 || (Array.isArray(x) && x.length === 0);
 
 export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesExportar): CatalogoV2 {
-  const publicables = productos
+  const publicables = prepararProductos(productos)
     .filter((p) => p.publicar === true && !esConceptoDeCobro(p))
     .map((p, i) => ({ p, i }))
     .sort((a, b) =>
@@ -254,7 +288,7 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
   const piezas = publicables.flatMap((p) => {
     if (!(p.existenciaTotal > 0)) return [];
     const { grupo, nombre } = clasificar(p);
-    const cot = soloCotizar(p, grupo);
+    const cot = tipoCotizacion(p, grupo);
     const medidas = medidasDe(p, grupo, opciones);
     const precio = cot ? 0 : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca }).precioVenta;
     return [{
@@ -291,7 +325,7 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
       redondear(x.medidas.d, 3), redondear(x.medidas.D, 3), redondear(x.medidas.B, 3),
       x.kg,
       x.datos.map((d) => indiceDato.get(d)!),
-      x.cot ? 1 : 0,
+      x.cot,
       [...x.p.otrosNombres],
     ];
     while (renglon.length > 1 && esVacio(renglon[renglon.length - 1])) renglon.pop();

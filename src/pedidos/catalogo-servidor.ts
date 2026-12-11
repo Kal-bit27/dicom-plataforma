@@ -4,7 +4,8 @@
 // servidor nunca vende algo que la pagina no muestra con precio, ni a otro precio.
 
 import {
-  clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, soloCotizar, type Medidas,
+  clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, prepararProductos, tipoCotizacion,
+  type Medidas,
 } from '../catalogo/exportar.ts';
 import type { MedidasEstimadas } from '../catalogo/medidas-iso.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
@@ -18,7 +19,8 @@ export interface ProductoServidor {
   costo: number;             // interno: lo que paga DICOM, sin IVA
   existenciaTotal: number;   // suma de sucursales (ISB: inventario propio)
   pesoKg: number | null;     // null = no se conoce; < 0 = por confirmar (envio por cotizar)
-  soloCotizar: boolean;
+  soloCotizar: boolean;      // tambien sin precio ("precio no disponible en linea")
+  otrosNombres?: string[];   // tambien se encuentra por estos (KWVE20G3V1 = KWVE 20-G3-V1)
 }
 
 export interface CatalogoServidor {
@@ -48,6 +50,13 @@ export class CatalogoEnMemoria implements CatalogoServidor {
       const k = llave(p.numeroDeParte, p.marca);
       if (!this.porLlave.has(k)) this.porLlave.set(k, p);
     }
+    // Los otros nombres despues: nunca tapan el numero de parte de otra pieza.
+    for (const p of productos) {
+      for (const n of p.otrosNombres ?? []) {
+        const k = llave(n, p.marca);
+        if (!this.porLlave.has(k)) this.porLlave.set(k, p);
+      }
+    }
   }
 
   get tamano(): number { return this.porLlave.size; }
@@ -63,9 +72,9 @@ export function catalogoDesdeProductos(
   productos: ProductoDibsa[], opciones: OpcionesCatalogoServidor = {},
 ): CatalogoEnMemoria {
   const sinTablas = !opciones.medidas || !opciones.estimadas;
-  const piezas = productos.filter((p) => p.publicar === true && !esConceptoDeCobro(p)).map((p): ProductoServidor => {
+  const piezas = prepararProductos(productos).filter((p) => p.publicar === true && !esConceptoDeCobro(p)).map((p): ProductoServidor => {
     const { grupo } = clasificar(p);
-    const cot = soloCotizar(p, grupo);
+    const cot = tipoCotizacion(p, grupo) !== 0;
     const precio = cot ? null : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca });
     const kg = pesoParaEnvio(p, grupo, pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo), precio?.precioVenta ?? 0, opciones);
     return {
@@ -76,6 +85,7 @@ export function catalogoDesdeProductos(
       existenciaTotal: p.existenciaTotal,
       pesoKg: kg !== 0 ? kg : sinTablas && precio ? PESO_POR_CONFIRMAR_KG : null,
       soloCotizar: cot,
+      ...(p.otrosNombres.length ? { otrosNombres: [...p.otrosNombres] } : {}),
     };
   });
   return new CatalogoEnMemoria(piezas);

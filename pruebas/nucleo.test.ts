@@ -181,9 +181,12 @@ test('lector de CSV respeta comas dentro de comillas', () => {
 test('importacion de DIBSA', () => {
   const r = importarDibsa(CSV);
   assert.equal(r.renglonesLeidos, 7);
-  assert.equal(r.productos.length, 5);
+  // MALO viene sin precio (0): ya no se descarta; se conserva con precio 0
+  // (con existencia se publica como "precio no disponible en linea").
+  assert.equal(r.productos.length, 6);
   assert.equal(r.repetidosUnidos, 1);
-  assert.equal(r.descartados.length, 1);
+  assert.equal(r.descartados.length, 0);
+  assert.equal(r.productos.find((p) => p.numeroDeParte === 'MALO')!.precioDibsa, 0);
 
   const fag = r.productos.find((p) => p.numeroDeParte === '62052RSR')!;
   assert.equal(fag.existenciaLocal, 41);

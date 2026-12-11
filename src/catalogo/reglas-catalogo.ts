@@ -97,6 +97,7 @@ export const GRUPO_POR_TIPO: Record<string, Grupo> = {
   'Sello de laberinto de hule para soporte SNL': 'accesorio',
   'Cadena': 'cadena',
   'Guía lineal': 'lineal',
+  'Flecha lineal': 'lineal',
   'Carro de guía lineal': 'lineal',
   'Rótula radial': 'rotula',
   'Terminal de rótula': 'rotula',
