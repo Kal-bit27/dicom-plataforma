@@ -16,6 +16,12 @@ on:
 permissions:
   contents: write
 
+# Una sola actualizacion a la vez: si se lanza otra (a mano o por horario)
+# mientras una corre, espera a que termine; la que corre no se cancela.
+concurrency:
+  group: actualizar-catalogo-dibsa
+  cancel-in-progress: false
+
 jobs:
   actualizar:
     runs-on: ubuntu-latest
@@ -61,7 +67,10 @@ jobs:
           validar "$RUNNER_TEMP/stock.csv" 1048576
           validar "$RUNNER_TEMP/stock-isb.csv" 102400
 
-      # 6. Generar el catalogo del sitio a partir de los dos archivos.
+      # 6. Generar el catalogo del sitio a partir de los dos archivos. El exportador
+      #    falla sin tocar datos.json si al archivo de DIBSA le faltan columnas
+      #    (ID_PRODUCTO, MARCA, PRECIO_UNITARIO, sucursales), si salen menos de
+      #    10,000 piezas o menos del 70 % de las que habia.
       - name: Generar sitio/datos.json
         run: node src/catalogo/exportar-cli.ts "$RUNNER_TEMP/stock.csv" sitio/datos.json --isb "$RUNNER_TEMP/stock-isb.csv"
 

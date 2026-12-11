@@ -16,7 +16,7 @@
 // ir en MP_WEBHOOK_SECRET. Los datos viven en memoria: se pierden al reiniciar.
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { medidasIso } from '../catalogo/medidas-iso.ts';
+import { familiaIso, medidasIso } from '../catalogo/medidas-iso.ts';
 import { catalogoDesdeCsv, type CatalogoEnMemoria } from '../pedidos/catalogo-servidor.ts';
 import { manejarCrearPedido } from '../pedidos/crear-pedido.ts';
 import { leerConfiguracionPagos, type ConfiguracionPagos } from './configuracion-pagos.ts';
@@ -62,14 +62,21 @@ UCP205-16,SKF,CHUMACERA DE PEDESTAL,350,4,0,0
 2BK50,MARTIN,POLEA MARTIN,500,3,0,0
 `;
 
+// El catalogo se lee una sola vez, al arrancar. IMPORTANTE para el servidor de
+// produccion: debe volver a cargar el catalogo cada vez que el workflow
+// actualizar-dibsa.yml publica un datos.json nuevo (con los mismos archivos de
+// DIBSA e ISB), o vendera con precios y existencias viejos.
 function cargarCatalogo(): CatalogoEnMemoria {
   const rutaDibsa = process.env.STOCK_CSV?.trim();
   const rutaIsb = process.env.STOCK_ISB_CSV?.trim();
+  if (rutaDibsa && !rutaIsb) {
+    console.warn('Aviso: hay STOCK_CSV pero no STOCK_ISB_CSV; la existencia de ISB se toma del archivo de DIBSA y no coincidirá con la página.');
+  }
   try {
     const catalogo = catalogoDesdeCsv(
       rutaDibsa ? readFileSync(rutaDibsa, 'utf8') : CATALOGO_EJEMPLO,
       rutaDibsa && rutaIsb ? readFileSync(rutaIsb, 'utf8') : null,
-      { medidas: medidasIso },
+      { medidas: medidasIso, familia: familiaIso },
     );
     console.log(`Catálogo: ${catalogo.tamano} piezas (${rutaDibsa ? rutaDibsa : 'ejemplo; indica STOCK_CSV para usar el de DIBSA'})`);
     return catalogo;

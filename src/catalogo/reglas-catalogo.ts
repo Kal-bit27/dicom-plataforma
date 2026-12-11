@@ -108,6 +108,12 @@ export const GRUPO_POR_TIPO: Record<string, Grupo> = {
   'Maza de rueda': 'otros',
 };
 
+// Reglas que van antes de la marca: OPTIBELT vende bandas, pero sus BUJE...
+// son bujes (taper lock y QD), no bandas.
+export const REGLAS_ANTES_DE_MARCA: ReglaTexto[] = [
+  { re: /^BUJE/, grupo: 'buje', soloNumeroDeParte: true, marcas: ['OPTIBELT'] },
+];
+
 // Sin tipo de nomenclatura, la marca decide antes que la descripcion.
 export const GRUPO_POR_MARCA: Record<string, Grupo> = {
   OPTIBELT: 'banda', JASON: 'banda', GOODYEAR: 'banda',
@@ -162,6 +168,23 @@ export const MARCAS_SOLO_COTIZAR = new Set([
   'SEW EURODRIVE', 'TRANSTECNO', 'WEG', 'FALK', 'SUMITOMO',
 ]);
 export const RE_BUJE_QD_TAPER = /\bQD\b|TAPER/;
+// Marcas cuyos bujes son todos taper lock o QD (OPTIBELT: BUJE1210-30, BUJESK-1...).
+export const MARCAS_BUJE_QD_TAPER = new Set(['OPTIBELT']);
+
+// ---------- Conceptos que no son piezas ----------
+// DIBSA trae renglones de cobro o servicio (ENVIOFLETE, FLETEFLETE,
+// ANTICIPODELBIENOSERVICIO, CARGOPORORDENMINIMA, GASTOSMISCELANEOS, servicios
+// digitales OPTIME...). No se publican ni se venden. Numero de parte: en la
+// clave de busqueda (solo letras y cifras), que empiece con la palabra de cobro.
+// Descripcion: la palabra completa.
+export const RE_CONCEPTO_NUMERO_DE_PARTE = /^(FLETE|ENVIO|ANTICIPO|CARGOPOR|CARGODE|GASTOS?|MANIOBRA|SERVICIO|COMISION|DESCUENTO)/;
+export const RE_CONCEPTO_DESCRIPCION = /\b(FLETES?|ENVIOS?|ANTICIPOS?|CARGOS? (POR|DE)|GASTOS?|MANIOBRAS?|SERVICIOS?|COMISION(ES)?)\b/;
+
+// ---------- Peso por confirmar (provisional) ----------
+// PROVISIONAL, pendiente de confirmar con la duena: una pieza sin peso conocido
+// cuyo precio de venta unitario (sin IVA) llega a este monto no cuenta como
+// ligera; se exporta con kg = PESO_POR_CONFIRMAR_KG y su envio se cotiza.
+export const PRECIO_MINIMO_PESO_POR_CONFIRMAR = 20_000;
 
 // ---------- Chumaceras termoplasticas ----------
 export const DATO_CAJA_TERMOPLASTICA = 'Caja termoplástica';

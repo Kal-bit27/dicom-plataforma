@@ -3,7 +3,9 @@
 // que el exportador de la pagina (src/catalogo/exportar.ts), asi que el
 // servidor nunca vende algo que la pagina no muestra con precio, ni a otro precio.
 
-import { clasificar, medidasDe, pesoAproximadoKg, soloCotizar, type Medidas } from '../catalogo/exportar.ts';
+import {
+  clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, soloCotizar, type Medidas,
+} from '../catalogo/exportar.ts';
 import { aplicarExistenciaIsb, importarDibsa, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
 import { calcularPrecio, normalizarMarca } from '../nucleo/precios.ts';
 
@@ -13,7 +15,7 @@ export interface ProductoServidor {
   precioVenta: number;       // al cliente, sin IVA (0 si solo se cotiza)
   costo: number;             // interno: lo que paga DICOM, sin IVA
   existenciaTotal: number;   // suma de sucursales (ISB: inventario propio)
-  pesoKg: number | null;     // null = no se conoce
+  pesoKg: number | null;     // null = no se conoce; < 0 = por confirmar (envio por cotizar)
   soloCotizar: boolean;
 }
 
@@ -24,6 +26,7 @@ export interface CatalogoServidor {
 export interface OpcionesCatalogoServidor {
   // Medidas ISO por numero de parte (las mismas que usa el exportador).
   medidas?: (numeroDeParte: string) => Medidas | null;
+  familia?: (numeroDeParte: string) => string | null;
 }
 
 const llave = (numeroDeParte: string, marca: string) =>
@@ -51,18 +54,18 @@ export class CatalogoEnMemoria implements CatalogoServidor {
 export function catalogoDesdeProductos(
   productos: ProductoDibsa[], opciones: OpcionesCatalogoServidor = {},
 ): CatalogoEnMemoria {
-  const piezas = productos.filter((p) => p.publicar === true).map((p): ProductoServidor => {
+  const piezas = productos.filter((p) => p.publicar === true && !esConceptoDeCobro(p)).map((p): ProductoServidor => {
     const { grupo } = clasificar(p);
     const cot = soloCotizar(p, grupo);
     const precio = cot ? null : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca });
-    const kg = pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo);
+    const kg = pesoParaEnvio(pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo), precio?.precioVenta ?? 0);
     return {
       numeroDeParte: p.numeroDeParte,
       marca: p.marca,
       precioVenta: precio?.precioVenta ?? 0,
       costo: precio?.costo ?? 0,
       existenciaTotal: p.existenciaTotal,
-      pesoKg: kg > 0 ? kg : null,
+      pesoKg: kg !== 0 ? kg : null,
       soloCotizar: cot,
     };
   });

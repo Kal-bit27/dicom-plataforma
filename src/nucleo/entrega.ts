@@ -50,8 +50,11 @@ export const TEXTO_AVISO: Record<AvisoEntrega, string> = {
 
 export type AvisoEnvio = 'ENVIO_GRATIS' | 'ENVIO_A_COTIZAR' | 'PESO_POR_CONFIRMAR';
 
+// Peso "por confirmar": pieza grande sin peso conocido. Su envio se cotiza.
+export const PESO_POR_CONFIRMAR_KG = -1;
+
 export function avisoDeEnvio(pesoKg: number | null | undefined): AvisoEnvio {
-  if (pesoKg == null) return 'PESO_POR_CONFIRMAR';
+  if (pesoKg == null || pesoKg < 0) return 'PESO_POR_CONFIRMAR';
   return pesoKg <= PESO_MAXIMO_ENVIO_GRATIS_KG ? 'ENVIO_GRATIS' : 'ENVIO_A_COTIZAR';
 }
 
@@ -81,12 +84,13 @@ export interface EnvioDelPedido {
 
 const aCentavos = (n: number) => Math.round(n * 100) / 100;
 
-// Envio gratis desde el minimo; si alguna pieza pesa mas del tope se cotiza aparte.
-// Peso desconocido cuenta como ligero.
+// Envio gratis desde el minimo; si alguna pieza pesa mas del tope, o su peso
+// esta por confirmar (pesoKg < 0), se cotiza aparte. Peso desconocido (null)
+// cuenta como ligero.
 export function envioDelPedido(renglones: RenglonEnvio[]): EnvioDelPedido {
   const subtotal = aCentavos(renglones.reduce((t, r) => t + r.precio * r.cantidad, 0));
   const avance = Math.min(1, subtotal / MINIMO_ENVIO_GRATIS);
-  const pesado = renglones.some((r) => r.pesoKg != null && r.pesoKg > PESO_MAXIMO_ENVIO_GRATIS_KG);
+  const pesado = renglones.some((r) => r.pesoKg != null && (r.pesoKg > PESO_MAXIMO_ENVIO_GRATIS_KG || r.pesoKg < 0));
   if (pesado) return { tipo: 'A_COTIZAR', costo: 0, subtotal, faltaParaGratis: 0, avance };
   if (subtotal >= MINIMO_ENVIO_GRATIS) return { tipo: 'GRATIS', costo: 0, subtotal, faltaParaGratis: 0, avance };
   return {

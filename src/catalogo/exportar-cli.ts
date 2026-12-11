@@ -1,10 +1,25 @@
-// Uso: node src/catalogo/exportar-cli.ts <stock.csv> [salida=sitio/datos.json] [fechaISO=ahora] [--isb <stock-isb.csv>]
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Uso: node src/catalogo/exportar-cli.ts <stock.csv> [salida=sitio/datos.json] [fechaISO=ahora] [--isb <stock-isb.csv>] [--forzar]
+//
+// Antes de escribir revisa que el archivo de DIBSA este completo; si no, termina
+// con error y la salida anterior queda intacta:
+// - trae las columnas ID_PRODUCTO, MARCA, PRECIO_UNITARIO y todas las sucursales;
+// - salen al menos MINIMO_PIEZAS piezas;
+// - si la salida ya existe, salen al menos PROPORCION_MINIMA de las piezas que
+//   tenia (--forzar se salta solo esta revision).
+// Escribe a un archivo temporal y lo renombra al final.
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { aplicarExistenciaIsb, importarDibsa } from '../nucleo/importar-dibsa.ts';
+import { aplicarExistenciaIsb, columnasFaltantesDibsa, importarDibsa } from '../nucleo/importar-dibsa.ts';
 import { exportarCatalogo, type Medidas } from './exportar.ts';
 
+// Un catalogo real trae mas de 30,000 piezas; menos de esto es un archivo cortado.
+const MINIMO_PIEZAS = 10_000;
+const PROPORCION_MINIMA = 0.7;
+
 const argumentos = process.argv.slice(2);
+const posForzar = argumentos.indexOf('--forzar');
+const forzar = posForzar >= 0;
+if (forzar) argumentos.splice(posForzar, 1);
 const posIsb = argumentos.indexOf('--isb');
 const rutaIsb = posIsb >= 0 ? argumentos[posIsb + 1] : undefined;
 if (posIsb >= 0) {
@@ -12,24 +27,38 @@ if (posIsb >= 0) {
   argumentos.splice(posIsb, 2);
 }
 const [ruta, salida = 'sitio/datos.json', fechaIso] = argumentos;
-if (!ruta) { console.error('Uso: node src/catalogo/exportar-cli.ts <stock.csv> [salida] [fechaISO] [--isb <stock-isb.csv>]'); process.exit(1); }
+if (!ruta) { console.error('Uso: node src/catalogo/exportar-cli.ts <stock.csv> [salida] [fechaISO] [--isb <stock-isb.csv>] [--forzar]'); process.exit(1); }
 const fecha = fechaIso ? new Date(fechaIso) : new Date();
 if (Number.isNaN(fecha.getTime())) { console.error(`Fecha no valida: ${fechaIso}`); process.exit(1); }
 
 // Las medidas ISO son opcionales: si el modulo no existe o falla, se exporta sin ellas.
 let medidas: ((numeroDeParte: string) => Medidas | null) | undefined;
+let familia: ((numeroDeParte: string) => string | null) | undefined;
 let fallosMedidas = 0;
 try {
   const modulo = await import('./medidas-iso.ts');
   if (typeof modulo.medidasIso !== 'function') throw new Error('no exporta medidasIso');
+  if (typeof modulo.familiaIso !== 'function') throw new Error('no exporta familiaIso');
   medidas = (np) => {
     try { return modulo.medidasIso(np); } catch { fallosMedidas++; return null; }
+  };
+  familia = (np) => {
+    try { return modulo.familiaIso(np); } catch { return null; }
   };
 } catch (e) {
   console.error(`Aviso: se exporta sin medidas ISO (${(e as Error).message})`);
 }
 
-let { productos } = importarDibsa(readFileSync(ruta, 'utf8'));
+function fallar(mensaje: string): never {
+  console.error(`Error: ${mensaje}. No se escribio ${salida}.`);
+  process.exit(1);
+}
+
+const textoDibsa = readFileSync(ruta, 'utf8');
+const faltantes = columnasFaltantesDibsa(textoDibsa);
+if (faltantes.length) fallar(`al archivo de DIBSA le faltan las columnas ${faltantes.join(', ')}`);
+
+let { productos } = importarDibsa(textoDibsa);
 let isb: Omit<ReturnType<typeof aplicarExistenciaIsb>, 'productos'> | null = null;
 if (rutaIsb) {
   const { productos: conIsb, ...resumenIsb } = aplicarExistenciaIsb(productos, readFileSync(rutaIsb, 'utf8'));
@@ -39,10 +68,30 @@ if (rutaIsb) {
 } else {
   console.error('Aviso: sin --isb, la existencia de ISB se toma del archivo de DIBSA');
 }
-const catalogo = exportarCatalogo(productos, { fecha, medidas });
+const catalogo = exportarCatalogo(productos, { fecha, medidas, familia });
+const piezas = catalogo.cat.length;
+if (piezas < MINIMO_PIEZAS) fallar(`salen solo ${piezas} piezas (minimo ${MINIMO_PIEZAS})`);
+if (existsSync(salida)) {
+  let anteriores = 0;
+  try {
+    anteriores = (JSON.parse(readFileSync(salida, 'utf8')) as { cat?: unknown[] }).cat?.length ?? 0;
+  } catch {
+    console.error(`Aviso: ${salida} no se pudo leer; no se compara con la salida anterior`);
+  }
+  if (piezas < anteriores * PROPORCION_MINIMA && !forzar) {
+    fallar(`salen ${piezas} piezas y antes habia ${anteriores} (menos del ${PROPORCION_MINIMA * 100} %); usa --forzar si es correcto`);
+  }
+}
 const json = JSON.stringify(catalogo);
 mkdirSync(dirname(salida), { recursive: true });
-writeFileSync(salida, json);
+const temporal = `${salida}.${process.pid}.tmp`;
+try {
+  writeFileSync(temporal, json);
+  renameSync(temporal, salida);
+} catch (e) {
+  rmSync(temporal, { force: true });
+  throw e;
+}
 if (fallosMedidas) console.error(`Aviso: medidasIso fallo en ${fallosMedidas} numeros de parte`);
 
 // Resumen para revisar

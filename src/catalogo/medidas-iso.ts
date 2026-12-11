@@ -198,8 +198,11 @@ const EXTERIOR_HK: Record<number, number> = {
 
 // ---------- Familias ----------
 
-type Familia = 'rigido' | 'angular' | 'angular2' | 'oscilante' | 'oscilanteSellable'
-  | 'esferico' | 'conico' | 'axial' | 'cilindrico';
+// Familia de rodamiento que reconoce la designacion. El exportador la compara
+// con el grupo de la pieza: si no coinciden, las medidas no se usan.
+export type FamiliaIso = 'rigido' | 'angular' | 'angular2' | 'oscilante' | 'oscilanteSellable'
+  | 'esferico' | 'conico' | 'axial' | 'cilindrico' | 'agujas';
+type Familia = FamiliaIso;
 
 interface Serie { tabla: Tabla; familia: Familia; dMax?: number }
 const serie = (t: Tabla, familia: Familia, dMax?: number): Serie => ({ tabla: t, familia, dMax });
@@ -237,7 +240,8 @@ const SELLABLE = new Set<Familia>(['rigido', 'angular', 'angular2', 'oscilanteSe
 // Sello o tapa en cualquier parte de los sufijos (2RS, 2Z, ZZ, LLU, DDU, 2CS...).
 const RE_SELLO = /2RS|2HRS|2RZ|2Z|ZZ|2CS|LLU|LLB|DDU|^RS|^Z|^HRS|^RZ/;
 // "2" + sello pegado a la designacion: 62052RS = 6205 + 2RS.
-const RE_SELLO_DOBLE = /^(RS|HRS|RZ|ZR|Z|BRS|CS)/;
+// ("ZZ" no: "6002ZZ" es 6002 + ZZ; "2ZZ" no es un sello.)
+const RE_SELLO_DOBLE = /^(RS|HRS|RZ|ZR|Z(?!Z)|BRS|CS)/;
 
 // Codigo de agujero: 00-03 = 10, 12, 15, 17 mm; 04 en adelante x5.
 function agujeroPorCodigo(codigo: string): number {
@@ -309,10 +313,12 @@ function medidasNumericas(c: string): { medidas: MedidasIso; familia: Familia } 
     return null;
   }
 
-  // "62052RS" se lee como 6205 + 2RS; si esa lectura es valida, gana a 62052 + RS.
+  // "62052RS" se lee como 6205 + 2RS. Si esa lectura no es valida, no se toma
+  // la de un solo sello (62052 + RS): "16012RS" es la 1601-2RS en pulgadas, no
+  // una 16012-RS de la serie 160, y "6332Z" es la miniatura 633-2Z, no una 6332-Z.
   if (cifras.endsWith('2') && RE_SELLO_DOBLE.test(resto)) {
     const conSello = leerNumerica(cifras.slice(0, -1), '2' + resto);
-    if (conSello && SELLABLE.has(conSello.familia)) return conSello;
+    return conSello && SELLABLE.has(conSello.familia) ? conSello : null;
   }
   return leerNumerica(cifras, resto) ?? null;
 }
@@ -363,17 +369,28 @@ function medidasAgujas(c: string): MedidasIso | null {
   return null;
 }
 
-export function medidasIso(numeroDeParte: string): MedidasIso | null {
+// Designacion -> medidas y familia, o null si no es inequivoca.
+function leerIso(numeroDeParte: string): { medidas: MedidasIso; familia: Familia } | null {
   const c = numeroDeParte.toUpperCase().replace(/[\s.\-]/g, '');
   if (!c) return null;
-  if (/^\d/.test(c)) return medidasNumericas(c)?.medidas ?? null;
-  if (/^(NUP|NU|NJ|NF|N)\d/.test(c)) return medidasCilindrico(c);
-  if (/^(R?NA|NKI|NK|HK|BK)\d/.test(c)) return medidasAgujas(c);
+  if (/^\d/.test(c)) return medidasNumericas(c);
+  const conFamilia = (medidas: MedidasIso | null, familia: Familia) => (medidas ? { medidas, familia } : null);
+  if (/^(NUP|NU|NJ|NF|N)\d/.test(c)) return conFamilia(medidasCilindrico(c), 'cilindrico');
+  if (/^(R?NA|NKI|NK|HK|BK)\d/.test(c)) return conFamilia(medidasAgujas(c), 'agujas');
   for (const [re, familias] of PREFIJOS) {
     const p = re.exec(c);
     if (!p) continue;
     const r = medidasNumericas(c.slice(p[0].length));
-    return r && familias.includes(r.familia) ? r.medidas : null;
+    return r && familias.includes(r.familia) ? r : null;
   }
   return null;
+}
+
+export function medidasIso(numeroDeParte: string): MedidasIso | null {
+  return leerIso(numeroDeParte)?.medidas ?? null;
+}
+
+// Familia de la designacion que da las medidas de medidasIso (null si no las da).
+export function familiaIso(numeroDeParte: string): FamiliaIso | null {
+  return leerIso(numeroDeParte)?.familia ?? null;
 }

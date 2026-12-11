@@ -106,6 +106,12 @@ test('envio del pedido: limites de 2,000 MXN y 30 kg', () => {
   assert.deepEqual(envioDelPedido([]), { tipo: 'COBRADO', costo: 0, subtotal: 0, faltaParaGratis: 2000, avance: 0 });
 });
 
+test('envio del pedido: peso por confirmar (kg < 0) se cotiza', () => {
+  assert.equal(envioDelPedido([{ precio: 25000, cantidad: 1, pesoKg: -1 }]).tipo, 'A_COTIZAR');
+  assert.equal(envioDelPedido([{ precio: 100, cantidad: 1, pesoKg: 1 }, { precio: 25000, cantidad: 1, pesoKg: -1 }]).tipo, 'A_COTIZAR');
+  assert.equal(avisoDeEnvio(-1), 'PESO_POR_CONFIRMAR');
+});
+
 test('cuenta regresiva del corte de envio', () => {
   // 2026-11-16 es lunes; Mexico centro es UTC-6 todo el año
   assert.deepEqual(tiempoParaCorte(new Date('2026-11-16T18:00:00Z')), { saleHoy: true, minutosRestantes: 120, siguienteSalida: 'HOY' });
@@ -193,6 +199,7 @@ const CSV_ISB = `\ufeff"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","EX
 "26X38X8TCFPM","ISB","VITON DOBLE LABIO","       2.33 USD","      30.00"
 "NA49/22","ISB","AGUJAS","       9.00 USD","      20.00"
 "NA4922","ISB","AGUJAS","       9.00 USD","      14.00"
+"NA49 22","ISB","AGUJAS","       9.00 USD","      16.00"
 "6206","ISB","RODAMIENTO","       1.00 USD","        .00"
 "6207","OTP","RODAMIENTO","       1.00 USD","      99.00"
 "9999","ISB","SOLO EN ISB","       1.00 USD","       5.00"
@@ -226,18 +233,54 @@ test('existencia de ISB: sale de su archivo, toda en CDMX; el precio sigue siend
   assert.deepEqual(existencia('UCP205-16'), [433, 433]);      // otros nombres (J7) unidos
   assert.deepEqual(existencia('62052RS'), [15, 15]);          // por clave: 6205-2RS
   assert.deepEqual(existencia('026X38X8TCFPM'), [30, 30]);    // sin el cero a la izquierda
-  assert.deepEqual(existencia('NA49-22'), [14, 14]);          // la clave junta dos piezas: la menor
+  assert.deepEqual(existencia('NA49-22'), [14, 14]);          // la clave junta NA4922 y NA49 22: la menor (NA49/22 no: la "/" separa cifras)
   assert.deepEqual(existencia('6206'), [0, 0]);               // en el archivo con .00
   assert.deepEqual(existencia('6207'), [0, 0]);               // solo esta como OTP: no cuenta
   assert.deepEqual(existencia('6208'), [0, 0]);               // no esta en el archivo
   assert.deepEqual(existencia('UCP205', 'NTN'), [9, 10]);     // otras marcas no cambian
   assert.ok(r.productos.filter((x) => x.marca === 'ISB').every((x) => x.existenciaDesdeInventarioPropio));
 
-  assert.equal(r.numerosIsb, 9);
+  assert.equal(r.numerosIsb, 10);
   assert.equal(r.conExistenciaDelArchivo, 6);
   assert.equal(r.sinRenglonIsb, 2);
-  assert.equal(r.soloEnIsb, 2);
-  assert.equal(r.soloEnIsbConExistencia, 1);
+  assert.equal(r.soloEnIsb, 3);                // 9999, 9998 y NA49/22
+  assert.equal(r.soloEnIsbConExistencia, 2);
+});
+
+test('existencia de ISB: cantidades con separador de miles', () => {
+  const dibsa = `"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","CDMX"
+"62052RSC3","ISB","RODAMIENTO ISB",50,0
+"6082Z","ISB","RODAMIENTO ISB",20,0
+"6206","ISB","RODAMIENTO ISB",50,0
+`;
+  const isb = `"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","EXISTENCIA"
+"62052RSC3","ISB","RODAMIENTO RIGIDO DE BOLAS","       2.64 USD","   1,723.00"
+"6082Z","ISB","RODAMIENTO ISB","        .84 USD","   1,000.00"
+"6206","ISB","RODAMIENTO ISB","        .84 USD","  12,345.00"
+`;
+  const r = aplicarExistenciaIsb(importarDibsa(dibsa).productos, isb);
+  const total = (np: string) => r.productos.find((p) => p.numeroDeParte === np)!.existenciaTotal;
+  assert.deepEqual([total('62052RSC3'), total('6082Z'), total('6206')], [1723, 1000, 12345]);
+});
+
+test('existencia de ISB: la "/" entre cifras separa piezas distintas', () => {
+  const dibsa = `"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","CDMX"
+"618/4SS","ISB","RODAMIENTO ISB",50,0
+"6184SS","ISB","RODAMIENTO ISB",50,0
+"619/5-2RS","ISB","RODAMIENTO ISB",50,0
+"62/22","ISB","RODAMIENTO ISB",50,0
+`;
+  const isb = `"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","EXISTENCIA"
+"6184SS","ISB","RODAMIENTO ISB","        .84 USD","       7.00"
+"619/52RS","ISB","RODAMIENTO ISB","        .84 USD","       5.00"
+"6222","ISB","RODAMIENTO ISB","        .84 USD","       9.00"
+`;
+  const r = aplicarExistenciaIsb(importarDibsa(dibsa).productos, isb);
+  const total = (np: string) => r.productos.find((p) => p.numeroDeParte === np)!.existenciaTotal;
+  assert.equal(total('618/4SS'), 0);      // no toma la de 6184SS
+  assert.equal(total('6184SS'), 7);
+  assert.equal(total('619/5-2RS'), 5);    // mismo numero con otro guion: si cruza
+  assert.equal(total('62/22'), 0);        // 6222 es otra pieza
 });
 
 test('existencia de ISB: un archivo sin columnas o sin marca ISB se rechaza', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { medidasIso } from '../src/catalogo/medidas-iso.ts';
+import { familiaIso, medidasIso } from '../src/catalogo/medidas-iso.ts';
 
 const m = (d: number, D: number, B: number) => ({ d, D, B });
 
@@ -152,6 +152,35 @@ test('colisiones con el "2" del sello doble', () => {
   // conicos, esfericos y axiales no llevan sellos: no se adivina
   assert.equal(medidasIso('33012Z'), null);
   assert.equal(medidasIso('222052CS'), null);
+});
+
+test('"2" + sello sin lectura valida de sello doble: no se toma la de un solo sello', () => {
+  // Serie 1601/1602/1603 en pulgadas con sello doble, no la serie 160 con un sello.
+  for (const np of ['16012RS', '16022RS', '16022Z', '16032RS', '16032Z']) assert.equal(medidasIso(np), null, np);
+  // Miniatura 633-2Z (INA a $370), no la 6332-Z de 160 x 340 x 68.
+  assert.equal(medidasIso('6332Z'), null);
+  // "ZZ" no se parte: 6002 + ZZ.
+  assert.deepEqual(medidasIso('SS-6002ZZ'), m(15, 32, 9));
+  assert.deepEqual(medidasIso('6002ZZ'), m(15, 32, 9));
+  // Con lectura valida de sello doble no cambia nada.
+  assert.equal(medidasIso('16002Z'), null);                       // ambiguo: 1600-2Z o 16002-Z
+  assert.deepEqual(medidasIso('160022Z'), m(15, 32, 8));          // 16002-2Z
+});
+
+test('familia de la designacion que da las medidas', () => {
+  assert.equal(familiaIso('62052RS'), 'rigido');
+  assert.equal(familiaIso('7205B'), 'angular');
+  assert.equal(familiaIso('3205'), 'angular2');
+  assert.equal(familiaIso('1220'), 'oscilante');
+  assert.equal(familiaIso('2205-2RS'), 'oscilanteSellable');
+  assert.equal(familiaIso('23256'), 'esferico');
+  assert.equal(familiaIso('30205'), 'conico');
+  assert.equal(familiaIso('HR32205J'), 'conico');
+  assert.equal(familiaIso('51205'), 'axial');
+  assert.equal(familiaIso('NU205'), 'cilindrico');
+  assert.equal(familiaIso('NK25/16'), 'agujas');
+  assert.equal(familiaIso('UCP205'), null);
+  assert.equal(familiaIso('16022RS'), null);
 });
 
 test('agujero en mm despues de la diagonal', () => {

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import {
   clasificar, exportarCatalogo, fechaParaMostrar, pesoAproximadoKg, type CatalogoV2, type RenglonCatalogo,
 } from '../src/catalogo/exportar.ts';
-import { GRUPOS, GRUPO_POR_TIPO } from '../src/catalogo/reglas-catalogo.ts';
+import { familiaIso, medidasIso } from '../src/catalogo/medidas-iso.ts';
+import { GRUPOS, GRUPO_POR_TIPO, PRECIO_MINIMO_PESO_POR_CONFIRMAR } from '../src/catalogo/reglas-catalogo.ts';
 import { importarDibsa, type ProductoDibsa } from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../src/nucleo/precios.ts';
 
@@ -73,26 +74,29 @@ test('solo se exporta lo publicable con existencia, ordenado por marca y numero 
     ['FAG 6300', 'FAG 6309', 'SKF 6201', 'SKF 6205', 'SKF 6206']);
 });
 
-test('sin existencia no se exporta, salvo lo que solo se cotiza (va al final)', () => {
+test('sin existencia no se exporta, tampoco lo que solo se cotiza', () => {
+  // La duena: "ignora los codigos que no hay existencia", sin excepciones.
   const c = exportarCatalogo([
     producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas' }),
     producto({ numeroDeParte: '6206', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaLocal: 5 }), // sin total: no
     producto({ numeroDeParte: '6207', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 2 }),
     producto({ numeroDeParte: '60B20', marca: 'MARTIN', categoria: 'CATARINA', descripcion: 'CATARINA MARTIN', soloConsulta: true }),
     producto({ numeroDeParte: 'POLEAGM-320', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED' }),
+    producto({ numeroDeParte: 'POLEAGM-330', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED', existenciaTotal: 1 }),
     producto({ numeroDeParte: 'A-100', marca: 'OPTIBELT', categoria: 'BANDA', descripcion: 'BANDA OPTIBELT' }),
   ], { fecha: FECHA });
-  assert.deepEqual(c.cat.map((r) => r[0]), ['6207', '60B20', 'POLEAGM-320']);
-  assert.deepEqual(c.marcas, ['MARTIN', 'SKF', 'SPEED'], 'los diccionarios solo llevan lo exportado');
-  for (const r of c.cat) assert.ok(((r[5] as number | undefined) ?? 0) > 0 || r[11] === 1);
+  assert.deepEqual(c.cat.map((r) => r[0]), ['6207', 'POLEAGM-330']);
+  assert.equal(buscar(c, 'POLEAGM-330').cot, 1);
+  assert.deepEqual(c.marcas, ['SKF', 'SPEED'], 'los diccionarios solo llevan lo exportado');
+  for (const r of c.cat) assert.ok(((r[5] as number | undefined) ?? 0) > 0);
 });
 
 test('el precio exportado es el de venta y las piezas para cotizar van en 0 (nada interno se filtra)', () => {
   const productos = [
     producto({ numeroDeParte: '62052RSR', marca: 'FAG', precioDibsa: 108.39, tipo: 'Rodamiento rígido de bolas', existenciaTotal: 3 }),
     producto({ numeroDeParte: 'UCP205', marca: 'TRANSLINK', precioDibsa: 77.77, categoria: 'CHUMACERA', tipo: 'Chumacera de pedestal', existenciaTotal: 3 }),
-    producto({ numeroDeParte: '60B20', marca: 'MARTIN', precioDibsa: 333.33, categoria: 'CATARINA', descripcion: 'CATARINA MARTIN', soloConsulta: true }),
-    producto({ numeroDeParte: 'POLEAGM-320', marca: 'SPEED', precioDibsa: 444.44, categoria: 'POLEA', descripcion: 'POLEA SPEED' }),
+    producto({ numeroDeParte: '60B20', marca: 'MARTIN', precioDibsa: 333.33, categoria: 'CATARINA', descripcion: 'CATARINA MARTIN', soloConsulta: true, existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'POLEAGM-320', marca: 'SPEED', precioDibsa: 444.44, categoria: 'POLEA', descripcion: 'POLEA SPEED', existenciaTotal: 1 }),
   ];
   const c = exportarCatalogo(productos, { fecha: FECHA });
   for (const p of productos) {
@@ -117,14 +121,14 @@ test('el precio exportado es el de venta y las piezas para cotizar van en 0 (nad
 
 test('solo cotizar: catarinas, poleas, bujes QD/taper, Martin y reductores', () => {
   const c = exportarCatalogo([
-    producto({ numeroDeParte: 'QD-SH-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE QD SH TRANSLINK' }),
-    producto({ numeroDeParte: 'TL1210-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE TAPER LOCK' }),
+    producto({ numeroDeParte: 'QD-SH-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE QD SH TRANSLINK', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'TL1210-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE TAPER LOCK', existenciaTotal: 1 }),
     producto({ numeroDeParte: 'EGB1515E40', marca: 'INA', categoria: 'BUJE', descripcion: 'BUJE INA', existenciaTotal: 1 }),
-    producto({ numeroDeParte: 'KSR16', marca: 'INA', categoria: 'CATARINA', descripcion: 'CATARINA INA' }),
-    producto({ numeroDeParte: 'SF37DRS80S8', marca: 'SEW EURODRIVE', categoria: 'OTROS', descripcion: 'SF37DRS80S8 SEW EURODRIVE' }),
-    producto({ numeroDeParte: 'COPLE1020G51', marca: 'FALK', categoria: 'OTROS', descripcion: 'FALK' }),
-    producto({ numeroDeParte: 'XR-40', marca: 'TRANSLINK', categoria: 'OTROS', descripcion: 'MOTORREDUCTOR SIN FIN' }),
-    producto({ numeroDeParte: '4/5V750SF', marca: 'MARTIN', categoria: 'POLEA', descripcion: 'POLEA MARTIN' }),
+    producto({ numeroDeParte: 'KSR16', marca: 'INA', categoria: 'CATARINA', descripcion: 'CATARINA INA', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'SF37DRS80S8', marca: 'SEW EURODRIVE', categoria: 'OTROS', descripcion: 'SF37DRS80S8 SEW EURODRIVE', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'COPLE1020G51', marca: 'FALK', categoria: 'OTROS', descripcion: 'FALK', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'XR-40', marca: 'TRANSLINK', categoria: 'OTROS', descripcion: 'MOTORREDUCTOR SIN FIN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '4/5V750SF', marca: 'MARTIN', categoria: 'POLEA', descripcion: 'POLEA MARTIN', existenciaTotal: 1 }),
   ], { fecha: FECHA });
   const cot = (np: string) => buscar(c, np).cot;
   assert.equal(cot('QD-SH-1'), 1);
@@ -254,4 +258,94 @@ test('determinista: mismo resultado sin importar el orden de entrada', () => {
   const a = JSON.stringify(exportarCatalogo(productos, { fecha: FECHA }));
   const b = JSON.stringify(exportarCatalogo([...productos].reverse(), { fecha: FECHA }));
   assert.equal(a, b);
+});
+
+test('medidas ISO: conos y tazas sueltos de TIMKEN no se leen como designacion ISO', () => {
+  const taza = 'Taza de rodamiento de rodillos cónicos', cono = 'Cono de rodamiento de rodillos cónicos';
+  const c = exportarCatalogo([
+    producto({ numeroDeParte: '6220', marca: 'TIMKEN', tipo: taza, descripcion: 'TAZA TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '1220', marca: 'TIMKEN', tipo: taza, descripcion: 'TAZA TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '623', marca: 'TIMKEN', tipo: cono, descripcion: 'CONO TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '639', marca: 'TIMKEN', tipo: cono, descripcion: 'CONO TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '636', marca: 'TIMKEN', tipo: taza, descripcion: 'TAZA TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '23256', marca: 'TIMKEN', tipo: taza, descripcion: 'TAZA TIMKEN', existenciaTotal: 1 }),
+    // Sin tipo de la nomenclatura: decide la descripcion.
+    producto({ numeroDeParte: '30205', marca: 'TIMKEN', descripcion: 'CONO TIMKEN', existenciaTotal: 1 }),
+    // Juego completo con designacion ISO: si lleva medidas.
+    producto({ numeroDeParte: '30208M-90KM1', marca: 'TIMKEN', tipo: 'Juego de cono y taza', descripcion: 'TAZA Y CONO TIMKEN', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '30205', marca: 'FAG', tipo: 'Rodamiento de rodillos cónicos', existenciaTotal: 1 }),
+  ], { fecha: FECHA, medidas: medidasIso, familia: familiaIso });
+  for (const np of ['6220', '1220', '623', '639', '636', '23256']) {
+    const r = buscar(c, np, 'TIMKEN');
+    assert.deepEqual([r.d, r.D, r.B, r.kg], [0, 0, 0, 0], np);
+  }
+  assert.equal(buscar(c, '30205', 'TIMKEN').d, 0);
+  assert.deepEqual(['d', 'D', 'B'].map((k) => buscar(c, '30208M-90KM1')[k as 'd']), [40, 80, 19.75]);
+  assert.deepEqual(['d', 'D', 'B'].map((k) => buscar(c, '30205', 'FAG')[k as 'd']), [25, 52, 16.25]);
+});
+
+test('medidas ISO: si la familia de la designacion no es la del grupo, no se usan', () => {
+  const c = exportarCatalogo([
+    // Rodamiento de bolas (608-2RS) dentro de conicos: no recibe medidas.
+    producto({ numeroDeParte: '6082RS', marca: 'NTN', tipo: 'Juego de cono y taza', existenciaTotal: 1 }),
+    // Oscilante (2302-2RS) dentro de esfericos: tampoco.
+    producto({ numeroDeParte: '23022RSTVH', marca: 'FAG', tipo: 'Rodamiento de rodillos esféricos', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '6082RS', marca: 'FAG', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '2205-2RS', marca: 'FAG', tipo: 'Rodamiento de bolas autoalineable', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'NK25/16', marca: 'INA', tipo: 'Rodamiento de agujas', existenciaTotal: 1 }),
+  ], { fecha: FECHA, medidas: medidasIso, familia: familiaIso });
+  assert.equal(buscar(c, '6082RS', 'NTN').d, 0);
+  assert.equal(buscar(c, '23022RSTVH').d, 0);
+  assert.equal(buscar(c, '6082RS', 'FAG').d, 8);
+  assert.equal(buscar(c, '2205-2RS').d, 25);
+  assert.equal(buscar(c, 'NK25/16').d, 25);
+});
+
+test('conceptos de cobro o servicio (flete, anticipo, cargo...) no se exportan', () => {
+  const conceptos = [
+    producto({ numeroDeParte: 'ENVIOFLETE', marca: 'INA', categoria: 'OTROS', descripcion: 'FLETE', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'FLETE', marca: 'SEW EURODRIVE', categoria: 'OTROS', descripcion: 'SF37DRS80S8 SEW EURODRIVE', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'FLETEFLETE', marca: 'FAG', categoria: 'OTROS', descripcion: 'FLETE Y OTROS', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'ANTICIPODELBIENOSERVICIO', marca: 'S/M', categoria: 'OTROS', descripcion: '.', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'CARGOPORORDENMINIMA', marca: 'TIMKEN', categoria: 'OTROS', descripcion: 'TIMKEN', existenciaTotal: 8 }),
+    producto({ numeroDeParte: 'CARGODEENVIO', marca: 'SMITH', categoria: 'OTROS', descripcion: 'SMITH', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'GASTOSMISCELANEOS', marca: 'S/M', categoria: 'OTROS', descripcion: 'GASTOS S/M', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'OPTIME-DIGISERV-MONTH', marca: 'SCHAEFFLER', categoria: 'OTROS', descripcion: 'SERVICIO DIGITAL', existenciaTotal: 9 }),
+    producto({ numeroDeParte: 'MANIOBRA-1', marca: 'S/M', categoria: 'OTROS', descripcion: 'MANIOBRA DE CARGA', existenciaTotal: 1 }),
+  ];
+  const piezas = [
+    producto({ numeroDeParte: 'KITSERVICE', marca: 'OPTIBELT', categoria: 'OTROS', descripcion: 'OPTIBELT', existenciaTotal: 2 }),
+    producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 1 }),
+  ];
+  const c = exportarCatalogo([...conceptos, ...piezas], { fecha: FECHA });
+  assert.deepEqual(c.cat.map((r) => r[0]).sort(), ['6205', 'KITSERVICE']);
+});
+
+test('bujes OPTIBELT (taper y QD): grupo buje y solo cotizar', () => {
+  const c = exportarCatalogo([
+    producto({ numeroDeParte: 'BUJE1210-30', marca: 'OPTIBELT', categoria: 'OTROS', descripcion: 'OPTIBELT', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'BUJESK-1', marca: 'OPTIBELT', categoria: 'OTROS', descripcion: 'OPTIBELT', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'SPZ1000', marca: 'OPTIBELT', categoria: 'BANDA', descripcion: 'BANDA OPTIBELT', existenciaTotal: 1 }),
+  ], { fecha: FECHA });
+  for (const np of ['BUJE1210-30', 'BUJESK-1']) {
+    const r = buscar(c, np);
+    assert.deepEqual([r.grupo, r.tipo, r.cot, r.precio], ['buje', 'Buje', 1, 0], np);
+  }
+  assert.deepEqual([buscar(c, 'SPZ1000').grupo, buscar(c, 'SPZ1000').cot], ['banda', 0]);
+});
+
+test('peso desconocido en pieza cara: kg = -1 (peso por confirmar)', () => {
+  const caro = PRECIO_MINIMO_PESO_POR_CONFIRMAR / calcularPrecio({ precioDibsa: 1, marca: 'SKF' }).precioVenta;
+  const c = exportarCatalogo([
+    producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: caro * 1.01, existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'BARATO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: caro * 0.98, existenciaTotal: 1 }),
+    producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', precioDibsa: caro * 2, existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'POLEA1', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED', precioDibsa: caro * 2, existenciaTotal: 1 }),
+  ], { fecha: FECHA, medidas: medidasIso, familia: familiaIso });
+  assert.ok(buscar(c, 'CARO').precio >= PRECIO_MINIMO_PESO_POR_CONFIRMAR);
+  assert.equal(buscar(c, 'CARO').kg, -1);
+  assert.ok(buscar(c, 'BARATO').precio < PRECIO_MINIMO_PESO_POR_CONFIRMAR);
+  assert.equal(buscar(c, 'BARATO').kg, 0);
+  assert.equal(buscar(c, '6205').kg, 0.12);          // con peso conocido no cambia
+  assert.equal(buscar(c, 'POLEA1').kg, 0);           // se cotiza: sin precio
 });

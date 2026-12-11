@@ -31,8 +31,10 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 
 - GitHub Actions descarga el archivo de existencias de DIBSA y el de ISB de lunes a viernes a las 9:00, 15:00 y 19:00, y el sábado a las 9:00 y 13:00 (hora del centro de México).
 - Si una descarga falla, el archivo de DIBSA pesa menos de 1 MB, el de ISB menos de 100 KB, o alguno no trae la columna `ID_PRODUCTO`, el proceso se detiene y `sitio/datos.json` no se toca.
+- El exportador tampoco escribe `sitio/datos.json` (termina con error) si al archivo de DIBSA le faltan las columnas `ID_PRODUCTO`, `MARCA`, `PRECIO_UNITARIO` o alguna sucursal, si salen menos de 10,000 piezas, o si salen menos del 70 % de las que había (a mano, `--forzar` se salta solo esta última revisión). Solo corre una actualización a la vez.
 - Precio de venta: costo (precio DIBSA × factor de la marca) + 25 % de utilidad.
-- Solo se publican piezas con existencia; las de "solo cotizar" se muestran aunque no haya.
+- Solo se publican piezas con existencia, también las de "solo cotizar". No se publican los renglones de cobro o servicio de DIBSA (flete, anticipo, cargo por orden mínima, servicios digitales).
+- Pieza sin peso conocido con precio de venta de $20,000 o más: peso por confirmar (`kg = -1`), su envío se cotiza. Regla provisional.
 - ISB es inventario propio en CDMX: su existencia sale de `https://italiarodamientos.com/wp-content/stock-i.csv` (opción `--isb` del exportador) y su precio, de DIBSA. Una pieza ISB que no está en ese archivo queda sin existencia; las que solo están en ese archivo (sin precio de DIBSA) no se publican.
 - Si todo sale bien, genera `sitio/datos.json` y lo guarda en el repositorio solo cuando cambió.
 - Para correrla a mano: pestaña Actions > "Actualizar catálogo DIBSA" > Run workflow.

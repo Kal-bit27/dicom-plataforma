@@ -97,6 +97,30 @@ test('catalogo desde los archivos: la existencia de ISB sale de su archivo', () 
   assert.equal(productos.length, 2);
 });
 
+test('catalogo: pieza cara sin peso conocido va con peso por confirmar; los conceptos de cobro no entran', () => {
+  const c = catalogoDesdeProductos([
+    producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 20000 }),
+    producto({ numeroDeParte: 'BARATO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 100 }),
+    producto({ numeroDeParte: 'ENVIOFLETE', marca: 'INA', categoria: 'OTROS', descripcion: 'FLETE' }),
+    producto({ numeroDeParte: 'CARGOPORORDENMINIMA', marca: 'TIMKEN', categoria: 'OTROS', descripcion: 'TIMKEN' }),
+  ]);
+  assert.equal(c.buscar('CARO', 'SKF')?.pesoKg, -1);
+  assert.equal(c.buscar('BARATO', 'SKF')?.pesoKg, null);
+  assert.equal(c.buscar('ENVIOFLETE', 'INA'), null);
+  assert.equal(c.buscar('CARGOPORORDENMINIMA', 'TIMKEN'), null);
+});
+
+test('pedido con pieza de peso por confirmar: envio por cotizar', async () => {
+  const c = catalogoDesdeProductos([producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 20000 })]);
+  const repositorio = new RepositorioEnMemoria([]);
+  const r = await manejarCrearPedido(pedir(conRenglones([{ numero_de_parte: 'CARO', marca: 'SKF', cantidad: 1 }])), { config, repositorio, catalogo: c });
+  const datos = await r.json() as Record<string, unknown>;
+  assert.equal(r.status, 201, JSON.stringify(datos));
+  const pedido = await repositorio.buscarPorFolio(datos.folio as string);
+  assert.equal(pedido?.envio_por_cotizar, true);
+  assert.equal(pedido?.envio, 0);
+});
+
 // ---------- montos (siempre del servidor) ----------
 
 test('pedido menor a $2,000: envio $199 e IVA sobre subtotal + envio', async () => {

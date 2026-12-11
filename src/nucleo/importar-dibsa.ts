@@ -8,6 +8,12 @@ import { normalizarMarca } from './precios.ts';
 
 // Lector de CSV con comillas (el archivo de DIBSA trae comas dentro de comillas).
 export function leerCsv(texto: string): Record<string, string>[] {
+  const [encabezado, ...resto] = leerFilasCsv(texto);
+  if (!encabezado) return [];
+  return resto.map((f) => Object.fromEntries(encabezado.map((h, i) => [h.trim(), f[i] ?? ''])));
+}
+
+function leerFilasCsv(texto: string): string[][] {
   const filas: string[][] = [];
   let fila: string[] = [], campo = '', enComillas = false;
   const t = texto.charCodeAt(0) === 0xfeff ? texto.slice(1) : texto;
@@ -27,9 +33,19 @@ export function leerCsv(texto: string): Record<string, string>[] {
     } else campo += c;
   }
   if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila); }
-  const [encabezado, ...resto] = filas;
-  if (!encabezado) return [];
-  return resto.map((f) => Object.fromEntries(encabezado.map((h, i) => [h.trim(), f[i] ?? ''])));
+  return filas;
+}
+
+// Columnas sin las que el archivo de DIBSA no sirve: sin ellas el catalogo
+// saldria vacio o sin existencias.
+export const COLUMNAS_DIBSA = ['ID_PRODUCTO', 'MARCA', 'PRECIO_UNITARIO', ...SUCURSALES];
+
+// Columnas obligatorias que no trae el encabezado del archivo.
+export function columnasFaltantesDibsa(textoCsv: string): string[] {
+  const finDeLinea = textoCsv.search(/\r?\n/);
+  const [encabezado = []] = leerFilasCsv(finDeLinea < 0 ? textoCsv : textoCsv.slice(0, finDeLinea));
+  const presentes = new Set(encabezado.map((h) => h.trim()));
+  return COLUMNAS_DIBSA.filter((c) => !presentes.has(c));
 }
 
 // Clave de busqueda: "6205-2RS", "6205 2rs" y "62052RS" dan lo mismo.
@@ -89,6 +105,8 @@ export interface ResultadoImportacion {
 }
 
 const entero = (v: string) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
+// Cantidad con separador de miles y relleno: "   1,723.00" -> 1723.
+const cantidad = (v: string) => entero(v.replace(/[\s,]/g, ''));
 
 export function importarDibsa(textoCsv: string): ResultadoImportacion {
   const filas = leerCsv(textoCsv);
@@ -161,14 +179,20 @@ export function importarDibsa(textoCsv: string): ResultadoImportacion {
 // Cruce, de lo mas estricto a lo mas flexible (gana el primer nivel que
 // encuentra algo): numero de parte exacto (en mayusculas), clave de busqueda,
 // y clave sin ceros a la izquierda (DIBSA escribe 026X38X8TCFPM y ISB
-// 26X38X8TCFPM). Si un nivel junta piezas distintas del archivo (NA49/22 y
-// NA4922), se toma la menor existencia para no prometer de mas. Se consideran
-// tambien los otros nombres de la pieza; entre varios cruces gana el mayor.
-// Una pieza ISB que no aparece en el archivo queda con existencia 0.
+// 26X38X8TCFPM). Las claves conservan la "/" entre cifras: 618/4SS (agujero de
+// 4 mm) y 6184SS son piezas distintas y no se cruzan. Si un nivel junta varios
+// renglones del archivo (NA4922 y NA49 22), se toma la menor existencia para no
+// prometer de mas. Se consideran tambien los otros nombres de la pieza; entre
+// varios cruces gana el mayor. Una pieza ISB que no aparece en el archivo queda
+// con existencia 0.
+//
+// Clave de busqueda que conserva la "/" entre cifras: "618/4-SS" -> "618/4SS".
+const claveIsb = (n: string) => n.toUpperCase().replace(/(?<=\d)\s*\/\s*(?=\d)/g, '\u0000')
+  .replace(/[^A-Z0-9\u0000]/g, '').replace(/\u0000/g, '/');
 const NIVELES_CRUCE_ISB: ((numeroDeParte: string) => string)[] = [
   (n) => n.trim().toUpperCase(),
-  claveDeBusqueda,
-  (n) => claveDeBusqueda(n).replace(/^0+(?=\d)/, ''),
+  claveIsb,
+  (n) => claveIsb(n).replace(/^0+(?=\d)/, ''),
 ];
 
 export interface ResultadoExistenciaIsb {
@@ -190,7 +214,7 @@ export function aplicarExistenciaIsb(productos: ProductoDibsa[], textoCsvIsb: st
     if (!MARCAS_INVENTARIO_PROPIO.has(normalizarMarca(f.MARCA ?? ''))) continue;
     const id = (f.ID_PRODUCTO ?? '').trim().toUpperCase();
     if (!id) continue;
-    exactos.set(id, Math.max(exactos.get(id) ?? 0, entero((f.EXISTENCIA ?? '').trim())));
+    exactos.set(id, Math.max(exactos.get(id) ?? 0, cantidad(f.EXISTENCIA ?? '')));
   }
   if (!exactos.size) throw new Error('El archivo de ISB no trae renglones de la marca ISB');
   const niveles = NIVELES_CRUCE_ISB.map((llave) => {
