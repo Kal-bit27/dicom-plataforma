@@ -290,7 +290,8 @@ test('medidas ISO: si la familia de la designacion no es la del grupo, no se usa
     // Rodamiento de bolas (608-2RS) dentro de conicos: no recibe medidas.
     producto({ numeroDeParte: '6082RS', marca: 'NTN', tipo: 'Juego de cono y taza', existenciaTotal: 1 }),
     // Oscilante (2302-2RS) dentro de esfericos: tampoco.
-    producto({ numeroDeParte: '23022RSTVH', marca: 'FAG', tipo: 'Rodamiento de rodillos esféricos', existenciaTotal: 1 }),
+    // (NKE: en FAG/INA la tabla de Schaeffler da las medidas reales de ese codigo exacto.)
+    producto({ numeroDeParte: '23022RSTVH', marca: 'NKE', tipo: 'Rodamiento de rodillos esféricos', existenciaTotal: 1 }),
     producto({ numeroDeParte: '6082RS', marca: 'FAG', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 1 }),
     producto({ numeroDeParte: '2205-2RS', marca: 'FAG', tipo: 'Rodamiento de bolas autoalineable', existenciaTotal: 1 }),
     producto({ numeroDeParte: 'NK25/16', marca: 'INA', tipo: 'Rodamiento de agujas', existenciaTotal: 1 }),
