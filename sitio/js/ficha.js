@@ -120,7 +120,7 @@ var PIE1='Foto de referencia del tipo de pieza',PIE2=PIE1;
 function galeria(p,mv){
  var fs=[],f1=X.fotoHtml(p,p.tipo+' '+mv),v=variante(p);
  var fi=X.fotoInfo?X.fotoInfo(p):null,caja=!fi||!!fi.caja;
- if(f1.indexOf('<img')===0&&(caja||!v))fs.push({h:f1,pie:PIE1,alt:caja?'Caja de marca':p.tipo});
+ if(f1.indexOf('<img')===0&&(caja||!v))fs.push({h:f1,pie:(window.DICOM_AUTO_FOTOS||{})[String(p.parte).toUpperCase().replace(/[^A-Z0-9]/g,'')]?'Foto del producto':PIE1,alt:caja?'Caja de marca':p.tipo});
  if(v)fs.push({h:'<img src="'+v[0]+'" alt="'+esc(p.tipo+' '+v[1]+', foto de referencia')+'" width="720" height="720" decoding="async">',pie:PIE2,alt:p.tipo+' '+v[1]});
  if(!fs.length)return '<figure class="pf">'+f1+'<figcaption><b>Fig. 1</b><span>'+PIE1+'</span></figcaption></figure>';
  if(fs.length===1)return '<figure class="pf">'+fs[0].h+'<figcaption><b>Fig. 1</b><span>'+fs[0].pie+'</span></figcaption></figure>';
@@ -367,7 +367,16 @@ X.V.p=function(prm){
  var compra=p.cot?'<div class="buy cz">'+X.cotiza(p)+'</div>'
   :e.k!=='ok'?'<div class="buy"><a class="bt" href="'+X.WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+mv+' '+p.parte)+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></div>'
   :'<div class="buy"><div class="qty"><button type="button" data-q="-1" aria-label="Quitar una pieza">−</button><input type="number" inputmode="numeric" min="1" max="'+X.tope(id)+'" value="1" aria-label="Cantidad" id="pq"><button type="button" data-q="1" aria-label="Agregar una pieza">+</button></div><button type="button" class="bt" data-add="'+id+'" data-qty="#pq">Agregar al carrito</button></div><p class="msg" role="status" id="pmsg"></p>';
- var sp=[['Marca',esc(mv)],['Número de parte',esc(p.parte)],['Tipo',esc(p.tipo)]];
+ var au=(window.DICOM_AUTO||{})[String(p.parte).toUpperCase().replace(/[^A-Z0-9]/g,'')]||null;
+ var sp=[['Marca',esc(mv)],['Número de parte',esc(p.parte)],['Tipo',esc(au&&au.t?au.t:p.tipo)]];
+ if(au){
+  if(au.d)sp.push(['Descripción',esc(au.d)]);
+  if(au.v)sp.push(['Vehículos en los que aplica','<ul class="dts">'+au.v.split(/;\s*/).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>']);
+  if(au.k)sp.push(['Contenido',esc(au.k)]);
+  if(au.b===1||au.b===0)sp.push(['Bomba de agua',au.b?'Incluida':'No incluida']);
+  if(au.a)sp.push(['Sensor ABS',au.a==='No'?'Sin ABS':esc(au.a.replace(/^Sí/,'Con ABS'))]);
+  if(au.f)sp.push(['Equivalente Fersa',esc(au.f)]);
+ }
  if(termo)sp.push(['Caja','Termoplástica'],['Inserto','Acero inoxidable']);
  var dts=termo?p.datos.filter(function(x){return x!=='Caja termoplástica'&&x!=='Inserto de acero inoxidable';}):p.datos;
  if(p.otros.length)sp.push(['También se conoce como',esc(p.otros.join(', '))]);
@@ -380,7 +389,7 @@ X.V.p=function(prm){
  return '<section class="sec pv" aria-labelledby="h-prod"><div class="w g">'+X.migas([[X.grupoNom(p.grupo),'#/buscar?t='+p.grupo],[p.parte]])+
  galeria(p,mv)+
  '<div class="pi">'+(lg?'<img class="blg" src="'+lg+'" alt="'+esc(mv)+'">':'<p class="mk"><i aria-hidden="true" style="background:'+X.color(p.marca)+'"></i>'+esc(mv)+'</p>')+
- '<h1 class="h1" id="h-prod" tabindex="-1">'+esc(p.parte)+'</h1>'+(termo?'<p class="tpl">Caja termoplástica con inserto (rodamiento) de acero inoxidable</p>':'')+'<p class="de">'+esc(X.desc(p))+'</p>'+precio+'<dl class="av">'+av+'</dl>'+compra+
+ '<h1 class="h1" id="h-prod" tabindex="-1">'+esc(p.parte)+'</h1>'+(termo?'<p class="tpl">Caja termoplástica con inserto (rodamiento) de acero inoxidable</p>':'')+'<p class="de">'+esc(au&&au.v?(au.t||p.tipo)+' para '+au.v.split(/;\s*/).slice(0,2).join('; ')+(au.v.split(/;\s*/).length>2?' y otros':''):X.desc(p))+'</p>'+precio+'<dl class="av">'+av+'</dl>'+compra+
  '<ul class="gar">'+(p.cot?'':'<li>'+(pesada?'El envío de esta pieza se cotiza aparte; un asesor le confirma el costo.':(X.ENVIO_TXT||'Envío gratis en compras desde $2,000 antes de IVA.'))+'</li>')+'<li>Factura CFDI 4.0 con su pedido.</li><li>Pieza nueva, en su caja de marca.</li></ul></div>'+
  '<div class="ficha"><h2 class="t">Ficha técnica</h2><div><dl class="sp">'+sp.map(function(x){return '<div><dt>'+esc(x[0])+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl></div></div>'+
  comoTrabaja(p)+
