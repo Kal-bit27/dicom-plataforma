@@ -120,7 +120,7 @@
 .pg .sp>div{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));column-gap:24px;padding:12px 0;border-top:1px solid #CFCAC0}
 .pg .sp>div:last-child{border-bottom:1px solid #CFCAC0}
 .pg .sp dt{grid-column:1/4;color:#57534B;font-size:15px}
-.pg .sp dd{grid-column:4/10;font-variant-numeric:tabular-nums}
+.pg .sp dd{grid-column:4/10;font-variant-numeric:lining-nums}
 .pg .eq{width:100%;border-collapse:collapse;font-size:16px}
 .pg .eq th{text-align:left;font-size:14px;font-weight:400;color:#57534B;padding:0 12px 8px 0}
 .pg .eq td{padding:12px 12px 12px 0;border-top:1px solid #CFCAC0;vertical-align:middle;font-variant-numeric:lining-nums}
@@ -200,7 +200,7 @@
 .pg .dl dd .pc2{display:block;font-size:14px;color:#57534B;margin-top:4px}
 .pg .ft .fc.ct li{font-size:15px}
 .pg .ft .fc.ct li.tx2{color:#B8B3A8;padding:6px 0;line-height:1.45}
-.pg .fb .up{font-variant-numeric:tabular-nums}
+.pg .fb .up{font-variant-numeric:lining-nums}
 .pg .wa{position:fixed;right:8px;bottom:16px;z-index:30;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;background:#0F2A22;color:#FFFFFF;text-decoration:none;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 8px 24px rgba(0,0,0,.22)}
 .pg .wa svg{width:24px;height:24px;fill:#4ADE80;flex:none}
 .pg .wa span{position:absolute;right:100%;top:0;height:48px;padding:0 14px;display:flex;align-items:center;background:#0F2A22;font-size:15px;font-weight:500;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
