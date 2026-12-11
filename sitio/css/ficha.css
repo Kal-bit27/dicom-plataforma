@@ -1,0 +1,106 @@
+/* ===== ficha de producto: galería, carruseles de piezas, dibujo de cómo trabaja (js/ficha.js) ===== */
+
+/* botón Pausar / Reanudar (mismo dibujo que el carrusel de la portada) */
+.pg .fx-pa{gap:10px}
+.pg .fx-pa .i-re{display:none}
+.pg .fx-pa.is-off .i-re{display:block}
+.pg .fx-pa.is-off .i-pa{display:none}
+
+/* nota de chumacera termoplástica, junto al nombre */
+.pg .pi .tpl{margin-top:12px;padding:8px 12px;border-left:3px solid #11754D;background:#FFFFFF;font-size:15px;font-weight:500;line-height:1.35;max-width:28em}
+
+/* 1. galería de fotos: las fotos se encienden una sobre otra */
+.pg .gal-v{display:grid}
+.pg .gal-s{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s}
+.pg .gal-s.on{opacity:1;visibility:visible;transition:opacity .6s ease}
+.pg .gal-k{display:flex;align-items:stretch;border-top:1px solid #CFCAC0}
+.pg .gal-t{display:flex;flex:1;min-width:0}
+.pg .gal-m{width:72px;height:72px;padding:0;border:0;border-right:1px solid #CFCAC0;border-radius:0;background:#FFFFFF;cursor:pointer;position:relative}
+.pg .gal-m img{width:100%;height:100%;aspect-ratio:auto;padding:6px;object-fit:contain}
+.pg .gal-m[aria-current="true"]{outline:2px solid #11754D;outline-offset:-2px}
+.pg .gal-m:hover{outline:1px solid #161512;outline-offset:-1px}
+.pg .gal-m[aria-current="true"]:hover{outline:2px solid #11754D;outline-offset:-2px}
+.pg .gal-k .fx-pa{border-width:0 0 0 1px;min-height:72px;align-self:stretch}
+
+/* 2. carruseles de piezas: scroll horizontal con imán, 4 / 2 / 1.3 tarjetas a la vista */
+.pg .fcr{--v:4;grid-column:1/13;min-width:0;border-top:1px solid #161512;padding-top:20px;margin-top:36px}
+.pg .fcr-k{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:16px}
+.pg .fcr-h p{font-size:15px;color:#57534B;margin-top:4px}
+.pg .fcr-c{display:flex;align-items:center;gap:16px}
+.pg .fcr-n{font-size:15px;color:#57534B;font-variant-numeric:tabular-nums}
+.pg .fcr-n b{font-weight:500;color:#161512}
+.pg .fcr-b{width:44px;height:44px;border:1px solid #161512;border-radius:0;background:transparent;color:#161512;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.pg .fcr-b+.fcr-b{margin-left:-17px}
+.pg .fcr-b:hover{background:#161512;color:#EEEBE4}
+.pg .fcr.es-fijo .fcr-c{display:none}
+/* el borde va en cada tarjeta (como en .pd.r3): con pocas piezas no queda un hueco gris */
+.pg .pd.fcr-p{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 1px) / var(--v));gap:0;background:none;border:0;padding-right:1px;
+ overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pg .pd.fcr-p::-webkit-scrollbar{display:none}
+.pg .fcr-p>.pc{scroll-snap-align:start;min-width:0;border:1px solid #CFCAC0;margin-right:-1px}
+@media (max-width:900px){.pg .fcr{--v:2}}
+@media (max-width:520px){.pg .fcr{--v:1.3}.pg .fcr-c{gap:12px}.pg .fcr-b+.fcr-b{margin-left:-13px}}
+
+/* 3. cómo trabaja esta pieza */
+.pg .cmo-c{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:24px;align-items:start}
+.pg .cmo-f{border:1px solid #CFCAC0;background:#FFFFFF;margin:0}
+.pg .cmo-f svg{display:block;width:100%;height:auto}
+.pg .cmo-f figcaption{border-top:1px solid #CFCAC0;padding:0 0 0 16px;font-size:14px;color:#57534B;display:flex;align-items:center;gap:12px}
+.pg .cmo-f figcaption b{font-weight:500;color:#161512;white-space:nowrap}
+.pg .cmo-f figcaption span{flex:1}
+.pg .cmo-f .fx-pa{border-width:0 0 0 1px}
+.pg .cmo-tx p{font-size:16px;line-height:1.5}
+.pg .cmo-tx p+p{margin-top:10px}
+.pg .cmo-tx h3{font-size:15px;font-weight:700;letter-spacing:.02em;margin-top:20px;padding-top:12px;border-top:1px solid #CFCAC0}
+.pg .cmo-tx ul{margin-top:6px;font-size:16px}
+.pg .cmo-tx li{padding:4px 0 4px 22px;position:relative}
+.pg .cmo-tx li::before{content:"";position:absolute;left:0;top:15px;width:10px;border-top:1px solid #161512}
+/* trazo del dibujo */
+.pg .cmo svg *{transform-box:view-box}
+.pg .cmo svg text{font-size:12.5px;fill:#57534B;font-family:inherit}
+.pg .cmo .k{fill:#FFFFFF;stroke:#161512;stroke-width:1.2}
+.pg .cmo .c{fill:url(#cmo-h);stroke:#161512;stroke-width:1.2}
+.pg .cmo .s{fill:#F2EFE9;stroke:#161512;stroke-width:1.2}
+.pg .cmo .hu{fill:#CFCAC0;stroke:#161512;stroke-width:1.2}
+.pg .cmo .e{fill:none;stroke:#8C877D;stroke-width:.8;stroke-dasharray:14 3 2 3}
+.pg .cmo .g{fill:none;stroke:#8C877D;stroke-width:.8}
+.pg .cmo .v{fill:none;stroke:#11754D;stroke-width:1.6}
+.pg .cmo .bl{fill:none;stroke:#57534B;stroke-width:7;stroke-linecap:round;stroke-dasharray:0 11}
+.pg .cmo .bd{fill:none;stroke:#161512;stroke-width:9}
+.pg .cmo .bd2{fill:none;stroke:#FFFFFF;stroke-width:6;stroke-dasharray:3 21}
+.pg .cmo .pl{fill:none;stroke:#161512;stroke-width:20;stroke-linecap:round}
+.pg .cmo .pl2{fill:none;stroke:#FFFFFF;stroke-width:17.6;stroke-linecap:round}
+.pg .cmo .pn{fill:#161512}
+.pg .cmo .ac{fill:#8C877D}
+.pg .cmo .pv{fill:#57534B}
+.pg .cmo.is-pausa svg *{animation-play-state:paused!important}
+@keyframes cm-gir{to{transform:rotate(360deg)}}
+@keyframes cm-osc{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes cm-esf{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}
+@keyframes cm-pul{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes cm-flu{to{stroke-dashoffset:-18}}
+@keyframes cm-emp{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
+@keyframes cm-empy{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@keyframes cm-sep{0%,30%{transform:translateX(0)}45%,75%{transform:translateX(110px)}90%,100%{transform:translateX(0)}}
+@keyframes cm-sepf{0%,30%{opacity:1}36%,86%{opacity:0}94%,100%{opacity:1}}
+@keyframes cm-des{0%,100%{transform:translateX(-14px)}50%{transform:translateX(14px)}}
+@keyframes cm-cha{0%,12%{transform:rotate(0)}40%,70%{transform:rotate(4deg)}95%,100%{transform:rotate(0)}}
+@keyframes cm-tor{from{transform:translateY(-5px)}to{transform:translateY(0)}}
+@keyframes cm-ins{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes cm-lin{from{transform:translateX(0)}to{transform:translateX(250px)}}
+@keyframes cm-bol{to{stroke-dashoffset:-143}}
+@keyframes cm-ban{to{stroke-dashoffset:-48}}
+@keyframes cm-rot{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
+@keyframes cm-pol{0%{transform:translateX(70px);opacity:0}15%{opacity:1}55%{transform:translateX(0)}100%{transform:translateX(56px);opacity:0}}
+
+@media (max-width:900px){.pg .cmo-c{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){
+.pg .gal-m{width:60px;height:60px}
+.pg .gal-k .fx-pa{min-height:60px;padding:0 12px}
+.pg .cmo svg text{font-size:14px}
+}
+@media (prefers-reduced-motion: reduce){
+.pg .gal-s,.pg .gal-s.on{transition:none}
+.pg .cmo svg *{animation:none!important}
+.pg .pd.fcr-p{scroll-behavior:auto}
+}
