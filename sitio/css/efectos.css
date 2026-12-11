@@ -77,6 +77,10 @@
 .pg .crr-d[aria-current="true"]::before{top:20px;border-top:3px solid #11754D}
 .pg .crr-d:focus-visible{outline-offset:-2px}
 @media (max-width:900px){.pg .crr{--v:2}}
+@media (max-width:600px){
+/* en celular no caben doce puntos de 44 px: quedan las flechas, el contador y el arrastre */
+.pg .crr-i{display:none}
+}
 @media (max-width:520px){
 .pg .crr{--v:1}
 .pg .crr-c{padding:4px 16px 16px}

@@ -107,7 +107,7 @@
 .pg .qty input{width:56px;border:0;border-left:1px solid #CFCAC0;border-right:1px solid #CFCAC0;border-radius:0;background:transparent;color:#161512;font:inherit;font-size:18px;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
 .pg .qty input::-webkit-outer-spin-button,.pg .qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pg .qty.sm{height:46px}
-.pg .qty.sm button{width:40px;font-size:20px}
+.pg .qty.sm button{width:44px;font-size:20px}
 .pg .qty.sm input{width:48px;font-size:16px}
 .pg .buy .bt{flex:1;justify-content:center;min-width:200px}
 .pg .msg{font-size:14px;color:#11754D;margin-top:10px;min-height:21px}
@@ -153,6 +153,9 @@
 .pg .ci .ac{grid-column:2/4;display:flex;align-items:center;gap:20px}
 .pg .lkb{background:none;border:0;padding:0;font:inherit;font-size:15px;color:#161512;text-decoration:underline;text-underline-offset:4px;cursor:pointer;min-height:44px}
 .pg .lkb:hover{color:#11754D}
+.pg .ci .lkb{min-width:44px}
+/* títulos-enlace de tarjetas y teléfonos y correo de contacto: área de toque de 44 px sin cambiar el aspecto */
+.pg .pc h3 a,.pg .sj h3 a,.pg .ci h3 a,.pg .dl dd>a{display:inline-block;position:relative;padding:12px 0;margin:-12px 0;min-width:44px}
 .pg .si{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid #E6E2DA;font-size:14px;font-variant-numeric:lining-nums}
 .pg .si:first-of-type{border-top:0}
 .pg .si small{grid-column:1/3;color:#57534B;font-size:13px}
@@ -228,6 +231,9 @@
 .pg .sp dt,.pg .sp dd{grid-column:1/2}
 .pg .ft .fc.ct{grid-column:1/13}
 .pg .wa span{display:none}
+/* botón de WhatsApp más chico en celular, y espacio al final del pie para que no tape sus enlaces */
+.pg .wa{width:44px;height:44px;right:6px;bottom:10px}
+.pg .ft .w{padding-bottom:72px}
 .pg .eq th:nth-child(3),.pg .eq td:nth-child(3){display:none}
 }
 @media (max-width:520px){

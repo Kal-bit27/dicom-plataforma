@@ -18,7 +18,7 @@ var ENVIO_MINIMO=2000, ENVIO_COSTO=199, ENVIO_PESO_MAX=30, CORTE=14;
    Las posiciones finales vacías se omiten: lo que falte vale 0 o []. */
 var D={}, CAT=[], MARCAS=[], TIPOS=[], TG=[], DATOS=[], IX=null, BYK=null, cargando=false;
 function valido(d){return !!(d&&d.v===2&&Array.isArray(d.cat)&&d.cat.length);}
-function usa(d){D=d;CAT=d.cat;MARCAS=d.marcas||[];TIPOS=d.tipos||[];TG=TIPOS.map(function(t){return t[0];});DATOS=d.datos||[];IX=null;BYK=null;}
+function usa(d){D=d;CAT=d.cat;MARCAS=d.marcas||[];TIPOS=d.tipos||[];TG=TIPOS.map(function(t){return t[0];});DATOS=d.datos||[];IX=null;BYK=null;ORDT=null;}
 (function(){var d={};try{d=JSON.parse($('#datos').textContent);}catch(e){}usa(valido(d)?d:{cat:[]});})();
 
 /* ---------- utilidades ---------- */
@@ -50,34 +50,86 @@ function pieza(id){
 }
 function desc(p){return [p.tipo].concat(p.datos).join(' · ');}
 
-/* fotos por grupo: primero las de index.html (data-k="MARCA/grupo" o "grupo"), luego estas */
-var FOTO={banda:'img/tipo-banda.webp',reten:'img/tipo-reten.webp',polea:'img/tipo-polea.webp',catarina:'img/tipo-catarina.webp',cople:'img/tipo-cople.webp'};
+/* fotos: primero la caja de marca de index.html (#fotos, data-k="MARCA/grupo"), luego la del grupo (data-k="grupo"), luego estas.
+   Una foto con data-v solo se usa si muestra la misma variante que la pieza (variante(p)); data-caja marca las fotos con caja de marca. */
+var FOTO={banda:'img/tipo-banda.webp',reten:'img/tipo-reten.webp',polea:'img/tipo-polea.webp',catarina:'img/tipo-catarina.webp'};
+/* variante visible en la foto: rígidos de bolas por su tapa, chumaceras por su forma, coples por su tipo; null si da igual */
+function variante(p){
+ var g=p.grupo,dt=p.datos.join(' | '),k=clave(p.parte);
+ if(g==='bolas'){
+  if(/hule/.test(dt))return '2rs';
+  if(/[Tt]apas? metálica|[Bb]lindaje/.test(dt))return '2z';
+  if(/2RS|DDU|LLU|2RZ/.test(k))return '2rs';
+  if(/ZZ|2Z/.test(k))return '2z';
+  return 'abierto';
+ }
+ if(g==='chumacera'){
+  if(/termoplástic/i.test(dt))return 'termo';
+  if(p.datos.indexOf('Acero inoxidable')>=0)return 'inox';
+  if(/pedestal|piso/i.test(p.tipo)||(p.tipo==='Chumacera'&&/^(UCP|UKP|PASE|RASE)/.test(k)))return 'piso';
+  if(/brida cuadrada$/i.test(p.tipo))return 'brida4';
+  return 'otra';
+ }
+ if(g==='cople')return /mordaza/i.test(p.tipo)||/^(COPLE)?L\d/.test(k)?'mordaza':'otro';
+ return null;
+}
+var FV={bolas:{'2rs':'img/var-bolas-2rs.webp','2z':'img/var-bolas-2z.webp',abierto:'img/var-bolas-abierto.webp'},cople:{mordaza:'img/tipo-cople.webp'}};
 var FC={};
-function foto(p){var k=p.marca+'/'+p.grupo;if(!(k in FC)){var i=$('img[data-k="'+k+'"]')||$('img[data-k="'+p.grupo+'"]');FC[k]=i?i.src:(FOTO[p.grupo]||null);}return FC[k];}
-function fotoHtml(p,alt){var s=foto(p);return s?'<img src="'+s+'" alt="'+esc(alt||'')+'" decoding="async">':'<span class="nofoto">Foto en preparación</span>';}
+function fotoInfo(p){
+ var v=variante(p),k=p.marca+'/'+p.grupo+'/'+(v||'');
+ if(!(k in FC)){
+  var ok=function(i){return i&&(!i.dataset.v||i.dataset.v===v)?i:null;};
+  var i=ok($('img[data-k="'+p.marca+'/'+p.grupo+'"]'))||ok($('img[data-k="'+p.grupo+'"]'));
+  var s=i?i.src:(FV[p.grupo]?FV[p.grupo][v]:FOTO[p.grupo])||null;
+  FC[k]=s?{src:s,caja:!!(i&&i.hasAttribute('data-caja'))}:null;
+ }
+ return FC[k];
+}
+function foto(p){var f=fotoInfo(p);return f?f.src:null;}
+function fotoHtml(p,alt){var f=fotoInfo(p);return f?'<img src="'+f.src+'" alt="'+esc(alt||'')+'" decoding="async"'+(f.caja?' data-caja':'')+'>':'<span class="nofoto">Foto en preparación</span>';}
 
 /* entrega: misma regla que el núcleo de la tienda (corte 2 p.m., días hábiles, hora de México) */
-function horaMx(){try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());var v=function(t){return p.filter(function(x){return x.type===t;})[0].value;};return {d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(v('weekday')),h:+v('hour'),m:+v('minute')};}catch(e){var n=new Date();return {d:n.getDay(),h:n.getHours(),m:n.getMinutes()};}}
+function horaMx(){try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',year:'numeric',month:'numeric',day:'numeric',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());var v=function(t){return p.filter(function(x){return x.type===t;})[0].value;};return {y:+v('year'),mo:+v('month'),da:+v('day'),d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(v('weekday')),h:+v('hour'),m:+v('minute')};}catch(e){var n=new Date();return {y:n.getFullYear(),mo:n.getMonth()+1,da:n.getDate(),d:n.getDay(),h:n.getHours(),m:n.getMinutes()};}}
 var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+/* días de descanso obligatorio en México (Ley Federal del Trabajo, art. 74), por regla para cada año:
+   1 de enero, primer lunes de febrero, tercer lunes de marzo, 1 de mayo, 16 de septiembre, tercer lunes de noviembre,
+   25 de diciembre y, cada seis años, el 1 de octubre de la transmisión del Poder Ejecutivo (2024, 2030…). Claves mes*100+día. */
+var FER={};
+function feriados(y){
+ if(FER[y])return FER[y];
+ var lunes=function(mes,n){var d=new Date(Date.UTC(y,mes-1,1)).getUTCDay();return mes*100+1+(8-d)%7+7*(n-1);},s={};
+ [101,lunes(2,1),lunes(3,3),501,916,lunes(11,3),1225].forEach(function(k){s[k]=1;});
+ if((y-2024)%6===0)s[1001]=1;
+ return (FER[y]=s);
+}
+/* t: medianoche UTC de una fecha del calendario de México */
+function habil(t){var x=new Date(t),w=x.getUTCDay();return w>0&&w<6&&!feriados(x.getUTCFullYear())[(x.getUTCMonth()+1)*100+x.getUTCDate()];}
 /* cuenta regresiva al corte: {saleHoy, min, cuando: 'hoy' | 'mañana' | 'el lunes', texto} */
 function corte(){
- var h=horaMx(),min=CORTE*60-(h.h*60+h.m);
- if(h.d>=1&&h.d<=5&&min>0){var hh=Math.floor(min/60),mm=min%60;return {saleHoy:true,min:min,cuando:'hoy',texto:'Sale hoy si pagas dentro de '+(hh?hh+' h'+(mm?' '+mm+' min':''):mm+' min')};}
- var n=1;while((h.d+n)%7===0||(h.d+n)%7===6)n++;
- var c=n===1?'mañana':'el '+DIAS[(h.d+n)%7];
+ var h=horaMx(),min=CORTE*60-(h.h*60+h.m),f=Date.UTC(h.y,h.mo-1,h.da),DIA=864e5;
+ if(habil(f)&&min>0){var hh=Math.floor(min/60),mm=min%60;return {saleHoy:true,min:min,cuando:'hoy',texto:'Sale hoy si pagas dentro de '+(hh?hh+' h'+(mm?' '+mm+' min':''):mm+' min')};}
+ var n=1;while(!habil(f+n*DIA))n++;
+ var c=n===1?'mañana':'el '+DIAS[new Date(f+n*DIA).getUTCDay()];
  return {saleHoy:false,min:0,cuando:c,texto:'Sale '+c};
 }
-/* cualquier elemento con data-cuenta recibe el texto del corte; se refresca cada 30 s y tras cada repintado */
-function pintaCuentas(){var c=null;$$('[data-cuenta]').forEach(function(el){c=c||corte();if(el.textContent!==c.texto)el.textContent=c.texto;});}
+/* cualquier elemento con data-cuenta recibe el texto del corte, y uno con data-sale el "En CDMX · sale …";
+   se refrescan cada 30 s y tras cada repintado */
+function pintaCuentas(){
+ var c=null;
+ $$('[data-cuenta]').forEach(function(el){c=c||corte();if(el.textContent!==c.texto)el.textContent=c.texto;});
+ $$('[data-sale]').forEach(function(el){c=c||corte();var t='En CDMX · sale '+c.cuando;if(el.textContent!==t)el.textContent=t;});
+}
 setInterval(pintaCuentas,30000);
+/* s: sale de CDMX (su texto lo actualiza pintaCuentas si lleva data-sale) */
 function entrega(p,q){
  q=q||1;
  if(p.cot)return {k:'c',t:'Se cotiza con un asesor'};
  if(p.total<1)return {k:'n',t:'Sin existencia por ahora'};
  if(q>p.total)return {k:'n',t:'Solo hay '+p.total+' en existencia'};
- if(q<=p.cdmx)return {k:'ok',t:'En CDMX · sale '+corte().cuando};
+ if(q<=p.cdmx)return {k:'ok',t:'En CDMX · sale '+corte().cuando,s:true};
  return {k:'ok',t:'En otra sucursal · 2 a 3 días'};
 }
+function sale(e){return e&&e.s?' data-sale':'';}
 function cotiza(p){
  return '<a class="bt" href="mailto:'+CORREO+'?subject='+encodeURIComponent('Cotización '+marcaVis(p.marca)+' '+p.parte)+'">Cotizar esta pieza<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'+
  '<a class="lk wz" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+marcaVis(p.marca)+' '+p.parte)+'" target="_blank" rel="noopener">O por WhatsApp<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>';
@@ -92,6 +144,18 @@ function ix(){
  var ORD=new Int32Array(n),st=[0,c[0],c[0]+c[1]];for(i=0;i<n;i++)ORD[st[TIER[i]]++]=i;
  IX={KEY:KEY,TIER:TIER,OT:OT,ORD:ORD,MN:MARCAS.map(norm),TN:TIPOS.map(function(t){return norm(t[1]);}),DN:DATOS.map(norm)};
  return IX;
+}
+/* orden de los listados sin búsqueda (catálogo completo, por tipo o por marca): primero los rodamientos y chumaceras con foto
+   y existencia en CDMX, por grupo en el orden de RODS; luego el resto por existencia, y lubricantes, accesorios y otros al final.
+   Dentro de cada bloque, el orden de ORD. */
+var RODS=['bolas','conicos','chumacera','cilindricos','esfericos','oscilantes','angular','agujas','axiales','inserto'],AL_FINAL={lubricante:1,accesorio:1,otros:1},ORDT=null;
+function ordListado(){
+ if(ORDT)return ORDT;
+ var X=ix(),n=CAT.length,NR=RODS.length,NB=NR+6,b=new Uint8Array(n),cnt=new Int32Array(NB),i;
+ for(i=0;i<n;i++){var g=TG[CAT[i][2]],r=RODS.indexOf(g),t=X.TIER[i];b[i]=AL_FINAL[g]?NR+3+t:r>=0&&t===0&&foto(pieza(i))?r:NR+t;cnt[b[i]]++;}
+ var st=new Int32Array(NB);for(i=1;i<NB;i++)st[i]=st[i-1]+cnt[i-1];
+ ORDT=new Int32Array(n);for(var j=0;j<n;j++){i=X.ORD[j];ORDT[st[b[i]]++]=i;}
+ return ORDT;
 }
 function idDe(parte,marca){
  if(!BYK){BYK=new Map();for(var i=0;i<CAT.length;i++)BYK.set(CAT[i][0]+'\u0001'+MARCAS[CAT[i][1]],i);}
@@ -144,7 +208,11 @@ function piezas(){return Object.keys(cart).reduce(function(a,k){return a+cart[k]
 function pintaCuenta(){var n=piezas();$$('.ic .ct').forEach(function(c){c.textContent=n?n:'';});$$('.ic[data-cart]').forEach(function(a){a.setAttribute('aria-label','Carrito, '+n+(n===1?' pieza':' piezas'));});}
 function tope(id){var r=CAT[id];return Math.max(1,r&&r[5]||0);}
 function agrega(id,q){id=+id;var r=CAT[id];if(!r||r[11])return 0;var c=cart[id]||{q:0},a=c.q;c.q=Math.min(tope(id),c.q+(q||1));if(c.q>0)cart[id]=c;guardar();return c.q-a;}
-/* envío del pedido (subtotal antes de IVA): k 'gratis' | 'cobrado' | 'cotizar' (alguna pieza de gran peso; el total no lo incluye) */
+/* pieza (objeto de pieza() o fila del catálogo) cuyo envío se cotiza: más de ENVIO_PESO_MAX kg, o peso sin confirmar (kg = -1).
+   Los textos de envío nunca muestran el peso. */
+function pesada(p){var kg=Array.isArray(p)?p[9]||0:p&&p.kg||0;return kg>ENVIO_PESO_MAX||kg<0;}
+var ENVIO_TXT='Envío $'+num(ENVIO_COSTO)+' más IVA; gratis en compras desde $'+num(ENVIO_MINIMO)+' antes de IVA.';
+/* envío del pedido (subtotal antes de IVA): k 'gratis' | 'cobrado' | 'cotizar' (alguna pieza pesada(); el total no lo incluye) */
 function envio(s,pesado,vacio){
  var av=Math.min(1,Math.max(0,s/ENVIO_MINIMO));
  if(pesado)return {k:'cotizar',costo:0,falta:0,avance:av};
@@ -153,7 +221,7 @@ function envio(s,pesado,vacio){
 }
 function totales(){
  var s=0,pes=false,ks=Object.keys(cart);
- ks.forEach(function(k){s+=(CAT[k][3]||0)*cart[k].q;if((CAT[k][9]||0)>ENVIO_PESO_MAX)pes=true;});
+ ks.forEach(function(k){s+=(CAT[k][3]||0)*cart[k].q;if(pesada(CAT[k]))pes=true;});
  s=r2(s);var e=envio(s,pes,!ks.length),i=r2((s+e.costo)*IVA);
  return {s:s,e:e.costo,env:e,i:i,t:r2(s+e.costo+i)};
 }
@@ -164,7 +232,7 @@ function tarjeta(id){
  var p=pieza(id);if(!p)return '';var e=entrega(p,1),h='#/p/'+p.id;
  return '<li class="pc'+(p.cot?' cz':'')+'"><a href="'+h+'" tabindex="-1" aria-hidden="true">'+fotoHtml(p)+'</a><div class="tx"><p class="mk"><i aria-hidden="true" style="background:'+color(p.marca)+'"></i>'+esc(marcaVis(p.marca))+'</p><h3><a href="'+h+'">'+esc(p.parte)+'</a></h3><p class="de">'+esc(desc(p))+'</p>'+
  (p.cot?'<p class="pr cz">Se cotiza con un asesor</p>'+cotiza(p)
-  :'<p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="ex '+e.k+'">'+esc(e.t)+'</p>'+
+  :'<p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="ex '+e.k+'"'+sale(e)+'>'+esc(e.t)+'</p>'+
   (e.k==='ok'?'<button type="button" class="bt" data-add="'+p.id+'">Agregar<span class="vh">&nbsp;'+esc(p.parte)+' al carrito</span></button>':'<a class="bt" href="'+h+'">Ver pieza<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'))+'</div></li>';
 }
 function migas(a){return '<nav class="bc" aria-label="Ruta"><a href="#/">Inicio</a>'+a.map(function(x,i){return '<span aria-hidden="true">/</span>'+(x[1]?'<a href="'+x[1]+'">'+esc(x[0])+'</a>':'<span aria-current="page">'+esc(x[0])+'</span>');}).join('')+'</nav>';}
@@ -173,10 +241,10 @@ function tramo(e){var f=$m(e.falta);return e.k==='gratis'?'Ya tienes envío grat
 function envioCorto(){var e=totales().env;return e.k==='cotizar'?'El envío de este pedido se cotiza aparte.':tramo(e)+'.';}
 var avPrev=null;
 function barra(e){
- if(e.k==='cotizar')return '<div class="envb cz"><p><b>Envío por cotizar.</b> Tu pedido lleva piezas de gran peso: un asesor te confirma el costo del envío antes de despachar. El total no lo incluye.</p></div>';
+ if(e.k==='cotizar')return '<div class="envb cz"><p><b>Envío por cotizar.</b> Tu pedido lleva piezas de gran peso o con peso sin confirmar: un asesor te confirma el costo del envío antes de despachar. El total no lo incluye.</p></div>';
  var pc=Math.round(e.avance*100),t=tramo(e),de=avPrev==null?e.avance:avPrev;
  return '<div class="envb'+(e.k==='gratis'?' ok':'')+'"><p id="envb-t">'+esc(t)+'</p><div class="envb-b" role="progressbar" aria-labelledby="envb-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pc+'" aria-valuetext="'+esc(pc+' %. '+t)+'"><i style="transform:scaleX('+de+')" data-a="'+e.avance+'"></i></div>'+
-  (e.k==='gratis'?'':'<p class="envb-n">Envío gratis en pedidos desde '+$m(ENVIO_MINIMO)+' más IVA.</p>')+'</div>';
+  (e.k==='gratis'?'':'<p class="envb-n">'+ENVIO_TXT+'</p>')+'</div>';
 }
 function animaBarras(){
  var bs=$$('.envb-b i[data-a]');if(!bs.length)return;
@@ -187,7 +255,8 @@ function resumen(conBoton){
  var t=totales(),n=piezas(),e=t.env;
  return barra(e)+'<dl class="tot"><div><dt>Subtotal ('+n+(n===1?' pieza':' piezas')+')</dt><dd>'+$m(t.s)+'</dd></div><div><dt>Envío</dt><dd>'+(e.k==='cotizar'?'Por cotizar':e.costo?$m(e.costo):'Gratis')+'</dd></div><div><dt>IVA 16 %</dt><dd>'+$m(t.i)+'</dd></div><div class="gt"><dt>'+(e.k==='cotizar'?'Total sin envío':'Total')+'</dt><dd>'+$m(t.t)+'</dd></div></dl>'+(conBoton||'');
 }
-function trasPintar(){pintaCuentas();animaBarras();}
+var PINTA=[];
+function trasPintar(){pintaCuentas();animaBarras();PINTA.forEach(function(f){f();});}
 function seccion(id,mig,h1,sub,cuerpo){return '<section class="sec pv" aria-labelledby="'+id+'"><div class="w g">'+migas(mig)+'<div class="sh"><h1 class="t h1" id="'+id+'" tabindex="-1" style="font-size:32px">'+esc(h1)+'</h1><p class="n">'+sub+'</p><a class="lk" href="#buscar">Buscar otra pieza</a></div><div class="sc">'+cuerpo+'</div></div></section>';}
 
 /* ---------- vistas ---------- */
@@ -210,15 +279,14 @@ function url(p,ch){
  return '#/buscar?'+s.join('&');
 }
 V.buscar=function(p){
- if(!CAT.length)return seccion('h-res',[['Búsqueda']],cargando?'Cargando el catálogo…':'Catálogo no disponible',cargando?'Un momento, estamos trayendo las existencias.':'',
-  cargando?'':'<div class="vacio"><p>No pudimos cargar el catálogo.</p><p>Recarga la página o escríbenos: cotizamos el mismo día hábil.</p><p><a class="lk" href="'+WA+'" target="_blank" rel="noopener">Preguntar por WhatsApp</a></p></div>');
  p=Object.assign({},p);
+ if((p.l&&!conocida('l',p.l))||(p.m&&!conocida('m',p.m)))return V.nada();
  if(p.l&&LIN[clave(p.l)]){p.t=p.t||LIN[clave(p.l)];delete p.l;}
  var q=p.q||'';
  if(p.l&&!q&&!p.d){
   return seccion('h-res',[['Búsqueda']],p.l,'Sobre cotización.','<div class="vacio"><p>La línea de '+esc(p.l.toLowerCase())+' se cotiza directo con un asesor.</p><p>Mándanos el número de parte o la placa de tu equipo y te respondemos con precio y tiempo de entrega el mismo día hábil.</p><p><a class="lk" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+p.l+': ')+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></p></div>');
  }
- var base=q?buscar(q):p.d?porMedida(+p.d,+p.D,+p.B):ix().ORD;
+ var base=q?buscar(q):p.d?porMedida(+p.d,+p.D,+p.B):ordListado();
  var MS=null,mq=p.m||'';if(mq){MS={};var cm0=clave(mq);MARCAS.forEach(function(m,i){if(clave(m)===cm0)MS[i]=1;});}
  var t=p.t||'',cm={},ct={},ids=[];
  for(var j=0;j<base.length;j++){var i=base[j],r=CAT[i],g=TG[r[2]],okm=!MS||MS[r[1]],okt=!t||g===t;if(okt)cm[r[1]]=(cm[r[1]]||0)+1;if(okm)ct[g]=(ct[g]||0)+1;if(okm&&okt)ids.push(i);}
@@ -234,29 +302,53 @@ V.buscar=function(p){
  var cuenta=(soloMarca&&!ids.length)?'Sobre cotización.':(ids.length===1?'1 pieza':num(ids.length)+' piezas')+(mq&&!soloMarca?' de '+esc(mnom):'')+'. Precios más IVA.';
  return seccion('h-res',[['Búsqueda']],titulo,cuenta,cuerpo);
 };
-V.cuenta=function(){return pronto('Mi cuenta','Tu historial de pedidos, el seguimiento de tus envíos y tus perfiles fiscales para facturar van a estar aquí.','Mientras tanto puedes comprar sin crear cuenta: la confirmación y la factura te llegan por correo.');};
-V.terminos=function(){return pronto('Términos y condiciones','Las condiciones de venta, envíos, devoluciones y garantías se publican aquí antes de abrir la tienda.','Si tienes una duda sobre un pedido, escríbenos y te respondemos el mismo día hábil.');};
-function pronto(t,a,b){return '<section class="sec pv" aria-labelledby="h-pr"><div class="w g">'+migas([[t]])+'<div class="sh"><p class="n">Sección en preparación.</p></div><div class="ok1"><h1 class="h1" id="h-pr" tabindex="-1">'+esc(t)+'</h1><p>'+esc(a)+'</p><p>'+esc(b)+'</p><p class="acc"><a class="bt" href="#/">Volver al inicio</a><a class="lk" href="'+WA+'" target="_blank" rel="noopener">Escribir por WhatsApp</a></p></div></div></section>';}
 V.privacidad=function(){return $('#tpl-privacidad').innerHTML;};
+/* ?l= solo acepta líneas enlazadas desde la página; ?m=, marcas del catálogo o de la portada */
+function conocida(k,v){
+ var c=clave(v);if(!c)return false;
+ if(k==='m'&&(MARCAS.some(function(m){return clave(m)===c;})||$$('img[data-b]').some(function(i){return clave(i.dataset.b)===c;})))return true;
+ return $$('a[href^="#/buscar?"]').some(function(a){if(vApp.contains(a))return false;var r=new RegExp('[?&]'+k+'=([^&]*)').exec(a.getAttribute('href'));try{return !!r&&clave(decodeURIComponent(r[1]))===c;}catch(e){return false;}});
+}
+function aviso(id,h1,cuerpo,rol){return '<section class="sec pv" aria-labelledby="'+id+'"><div class="w g"><div class="ok1"'+(rol?' role="'+rol+'"':'')+'><h1 class="h1" id="'+id+'" tabindex="-1">'+h1+'</h1>'+cuerpo+'</div></div></section>';}
+var CONTACTO='<a class="lk" href="'+WA+'" target="_blank" rel="noopener">WhatsApp 56 1129 4121</a><a class="lk" href="mailto:'+CORREO+'">'+CORREO+'</a>';
+V.nada=function(){
+ return aviso('h-nada','No encontramos esta página.','<p>La dirección está incompleta o la página ya no existe. Busca la pieza por número de parte o sigue desde uno de estos enlaces.</p>'+
+  '<form class="bus2" role="search"><label for="q-nada">Número de parte</label><div class="row"><input id="q-nada" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Ej. 6205-2RS, UCP205, 30207"><button type="submit" class="bt">Buscar</button></div></form>'+
+  '<p class="acc"><a class="lk" href="#/">Inicio</a><a class="lk" href="#/buscar?todo=1">Catálogo completo</a><a class="lk" href="#/carrito">Carrito</a><a class="lk" href="#contacto">Atención y contacto</a></p>');
+};
+/* vistas que necesitan el catálogo mientras llega datos.json, o si no llegó */
+function espera(){
+ if(cargando)return aviso('h-carga','Cargando el catálogo…','<p>Un momento: estamos trayendo precios y existencias.</p>','status');
+ return aviso('h-carga','No pudimos cargar el catálogo.','<p>Revisa tu conexión y vuelve a intentar. Si sigue sin cargar, escríbenos y te atendemos por WhatsApp o por correo.</p><p class="acc"><button type="button" class="bt" data-reintenta>Reintentar</button>'+CONTACTO+'</p>','alert');
+}
 
 /* ---------- navegación ---------- */
 var vInicio=$('#v-inicio'),vApp=$('#v-app');
 function ruta(){
  var h=location.hash||'#/';
- if(h.indexOf('#/')!==0){muestraInicio();var el=document.getElementById(decodeURIComponent(h.slice(1)));if(el)requestAnimationFrame(function(){el.scrollIntoView();if(el.id==='buscar')$('#q-parte').focus({preventScroll:true});});return;}
+ if(h.indexOf('#/')!==0){
+  var id;try{id=decodeURIComponent(h.slice(1));}catch(e){pinta('nada',V.nada,{});return;}
+  muestraInicio();var el=document.getElementById(id);if(el)requestAnimationFrame(function(){el.scrollIntoView();if(el.id==='buscar')$('#q-parte').focus({preventScroll:true});});return;}
  var a=h.slice(2).split('?'),seg=a[0].split('/'),p={};
  (a[1]||'').split('&').forEach(function(kv){if(!kv)return;var x=kv.split('=');try{p[x[0]]=decodeURIComponent((x[1]||'').replace(/\+/g,' '));}catch(e){p[x[0]]=x[1]||'';}});
  if(!seg[0]){muestraInicio();if(!ruta.keep)window.scrollTo(0,0);ruta.keep=false;return;}
  if(seg[0]==='p')p.id=seg[1];
- var fn=V[seg[0]]||V.buscar;
- vApp.innerHTML=fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');pg.classList.toggle('en-pago',seg[0]==='pago');
- var t={buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',privacidad:'Aviso de privacidad',cuenta:'Mi cuenta',terminos:'Términos y condiciones'}[seg[0]]||'';
+ var v=Object.prototype.hasOwnProperty.call(V,seg[0])?seg[0]:'nada';
+ pinta(v,V[v],p);
+}
+/* pinta una vista interior; sin catálogo todavía, todas menos el aviso de privacidad y "no encontrada" esperan (ruta.espera) */
+function pinta(v,fn,p){
+ var sin=!CAT.length&&v!=='privacidad'&&v!=='nada';
+ ruta.espera=sin;
+ vApp.innerHTML=sin?espera():fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');
+ pg.classList.toggle('en-pago',v==='pago'&&!sin);pg.classList.toggle('en-carrito',v==='carrito'&&!sin);
+ var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
  document.title=(t?t+' · ':'')+'DICOM';
  if(!ruta.keep){window.scrollTo(0,0);var h1=$('h1',vApp);if(h1)h1.focus({preventScroll:true});}
  ruta.keep=false;
 }
 function repinta(){ruta.keep=true;ruta();}
-function muestraInicio(){pg.classList.remove('en-pago');vApp.hidden=true;vApp.innerHTML='';vInicio.hidden=false;pg.classList.remove('interior');document.title='Baleros, rodamientos y chumaceras en CDMX | DICOM';}
+function muestraInicio(){ruta.espera=false;pg.classList.remove('en-pago','en-carrito');vApp.hidden=true;vApp.innerHTML='';vInicio.hidden=false;pg.classList.remove('interior');document.title='Baleros, rodamientos y chumaceras en CDMX | DICOM';}
 window.addEventListener('hashchange',ruta);
 var mm=$('#menu-movil'),mb=$('button[aria-controls="menu-movil"]');if(mm&&mb)mm.addEventListener('click',function(e){if(e.target.closest('a')){mm.style.display='none';mb.setAttribute('aria-expanded','false');}});
 
@@ -269,11 +361,13 @@ document.addEventListener('click',function(ev){
   return;}
  b=ev.target.closest('[data-mas]');if(b){var m=b.previousElementSibling,ab=m.hidden;m.hidden=!ab;b.setAttribute('aria-expanded',ab);b.textContent=ab?'Menos '+b.dataset.mas:'Más '+b.dataset.mas+' ('+m.children.length+')';return;}
  b=ev.target.closest('[data-go]');if(b){if(b.hasAttribute('data-keep'))ruta.keep=true;location.hash=b.dataset.go;return;}
+ b=ev.target.closest('[data-reintenta]');if(b){if(/^https?:$/.test(location.protocol)&&window.fetch){frescos();repinta();}else location.reload();return;}
  if(!ev.target.closest('.bus'))cierraSug();
 });
 document.addEventListener('submit',function(ev){
  var f=ev.target;ev.preventDefault();
  if(f.classList.contains('bus')){var q=$('#q-parte').value.trim();cierraSug();if(q)location.hash='#/buscar?q='+encodeURIComponent(q);return;}
+ if(f.classList.contains('bus2')){var q2=$('input',f).value.trim();if(q2)location.hash='#/buscar?q='+encodeURIComponent(q2);else $('input',f).focus();return;}
  if(f.classList.contains('mf')){var v=$$('input',f).map(function(i){return parseFloat(String(i.value).replace(',','.'));});if(v.every(function(x){return x>0;}))location.hash='#/buscar?d='+v[0]+'&D='+v[1]+'&B='+v[2];else $$('input',f).filter(function(i){return !(parseFloat(i.value)>0);})[0].focus();return;}
 },true);
 
@@ -306,7 +400,7 @@ function cambia(d){
  var l=CAT.length?lista():leeGuardado(),h=location.hash,mp=/^#\/p\/(\d+)/.exec(h),prev=mp&&CAT[+mp[1]]?[CAT[+mp[1]][0],MARCAS[CAT[+mp[1]][1]]]:null;
  usa(d);cargando=false;resuelve(l);guardar();pintaPortada();
  if(prev){var nid=idDe(prev[0],prev[1]);if(nid!=null&&nid!==+mp[1])history.replaceState(null,'','#/p/'+nid+h.slice(mp[0].length));}
- if(/^#\/[a-z]/.test(location.hash)&&!/^#\/(pago|gracias)/.test(location.hash))repinta();
+ if(ruta.espera||(/^#\/[a-z]/.test(location.hash)&&!/^#\/(pago|gracias)/.test(location.hash)))repinta();
  enReposo(ix);
 }
 function frescos(){
@@ -314,7 +408,7 @@ function frescos(){
  cargando=true;
  fetch('datos.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
   .then(function(d){if(!valido(d))throw new Error('formato');cambia(d);})
-  .catch(function(){if(cargando){cargando=false;if(!CAT.length&&/^#\/[a-z]/.test(location.hash))repinta();}});
+  .catch(function(){if(cargando){cargando=false;if(ruta.espera)repinta();}});
 }
 
 /* API para las demás vistas (js/ficha.js, js/compra.js) */
@@ -322,10 +416,10 @@ window.DICOM={
  get cat(){return CAT;},get datos(){return D;},get marcas(){return MARCAS;},
  pieza:pieza,idDe:idDe,ix:ix,buscar:buscar,porMedida:porMedida,
  $:$,$$:$$,clave:clave,norm:norm,esc:esc,$m:$m,num:num,r2:r2,
- desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,entrega:entrega,horaMx:horaMx,corte:corte,pintaCuentas:pintaCuentas,cotiza:cotiza,
- cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,
- ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,
- tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,
+ desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,fotoInfo:fotoInfo,entrega:entrega,sale:sale,horaMx:horaMx,corte:corte,feriados:feriados,pintaCuentas:pintaCuentas,cotiza:cotiza,
+ cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,pesada:pesada,
+ ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,ENVIO_TXT:ENVIO_TXT,
+ tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,alPintar:function(f){PINTA.push(f);},
  WA:WA,IVA:IVA,CORREO:CORREO
 };
 

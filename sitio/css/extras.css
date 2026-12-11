@@ -22,6 +22,14 @@
 .pg .ft .qrf a{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:0;padding:0;font-size:14px;color:#B8B3A8}
 .pg .ft .qrf img{display:block;width:112px;height:112px}
 
+/* Buscador de la vista "No encontramos esta página". */
+.pg .bus2{margin-top:24px;max-width:560px}
+.pg .bus2 label{display:block;font-size:15px;font-weight:500;margin-bottom:8px}
+.pg .bus2 .row{display:flex}
+.pg .bus2 input{flex:1;min-width:0;height:56px;padding:0 14px;border:1px solid #8C877D;border-right:0;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:17px}
+.pg .bus2 input:hover{border-color:#161512}
+.pg .bus2 .bt{flex:none;justify-content:center}
+
 /* Aviso cuando el navegador no ejecuta JavaScript. */
 .pg .nojs{margin:0;padding:12px 64px;background:#161512;color:#EEEBE4;font-size:15px}
 .pg .nojs a{color:inherit;font-weight:500}

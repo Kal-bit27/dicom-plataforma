@@ -18,6 +18,13 @@
 .pg .hoy.sm{border-top:1px solid #E6E2DA;padding:10px 0 4px;font-size:14px}
 .pg .main2>.hoy+.cis .ci:first-child{border-top-color:#CFCAC0}
 
+/* carrito: en escritorio el resumen va a la derecha de las piezas y de "agregar otra pieza";
+   apilado, queda entre las piezas y "agregar otra pieza" (orden del HTML) */
+.pg .car .side{grid-row:span 2}
+.pg .car-mas>.agr:first-child{margin-top:0}
+/* barra fija con el total, solo en celular y mientras el botón del resumen no está a la vista (js/compra.js) */
+.pg .barc{display:none}
+
 /* agregar otra pieza: combobox con sugerencias */
 .pg .agr{margin-top:28px;max-width:560px}
 .pg .agr label{display:block;font-size:15px;font-weight:500;margin-bottom:8px}
@@ -71,8 +78,17 @@
 .pg .ok1 .avp{max-width:36em}
 .pg .ok-rechazado .h1{color:#161512}
 
+@media (max-width:1180px){
+.pg .car .side{grid-row:auto}
+}
 @media (max-width:900px){
 .pg .sjs ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pg .car{padding-bottom:84px}
+.pg .barc.on{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;justify-content:space-between;gap:16px;padding:10px 20px calc(10px + env(safe-area-inset-bottom,0px));background:#FFFFFF;border-top:1px solid #161512;box-shadow:0 -8px 24px rgba(0,0,0,.08)}
+.pg .barc p{display:flex;flex-direction:column;font-size:13px;line-height:1.25;color:#57534B}
+.pg .barc b{font-size:20px;font-weight:500;color:#161512;font-variant-numeric:lining-nums}
+.pg .barc .bt{flex:none;justify-content:center}
+.pg.en-carrito .wa{display:none}
 }
 @media (max-width:520px){
 .pg .agr{max-width:none}

@@ -200,7 +200,7 @@ body{margin:0}
 .pg .ft .fc{grid-column:span 2}
 .pg .ft .fc.ct{grid-column:11/13}
 .pg .ft h2{font-size:15px;font-weight:500;color:#B8B3A8;margin-bottom:8px}
-.pg .ft li a{font-size:15px;text-decoration:none;min-height:36px;padding:4px 0;display:inline-flex;align-items:center}
+.pg .ft li a{font-size:15px;text-decoration:none;min-height:44px;padding:4px 0;display:inline-flex;align-items:center}
 .pg .ft li a:hover{text-decoration:underline;text-underline-offset:4px}
 .pg .fb{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;margin-top:56px;padding-top:16px;border-top:1px solid #4A473F;font-size:14px;color:#B8B3A8}
 .pg .fb nav{display:flex;gap:24px}
@@ -273,7 +273,8 @@ body{margin:0}
 .pg .cl{font-size:11px}
 }
 @media (prefers-reduced-motion: reduce){
-.pg .rod img,.pg .rv{animation:none}
+/* .ja y .ri llevan su propia regla de giro: el selector debe pesar lo mismo para ganarle */
+.pg .rod img,.pg .rod .ja,.pg .rod .ri,.pg .rv{animation:none}
 .pg .tile img,.pg .vm svg{transition:none}
 }
 @keyframes ex-tz{from{translate:0 0}to{translate:18.0714% -18.0714%}}
