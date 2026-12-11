@@ -1,0 +1,35 @@
+/* Automotriz (#/automotriz, js/automotriz.js) y su banda en la portada (#automotriz).
+   Buscador con la forma de .bus2 (css/extras.css), filtros .fl y tarjetas .pc de la búsqueda (css/tienda.css). */
+
+/* buscador de la vista y de la portada */
+.pg .am-f,.pg .am-bus{max-width:640px}
+.pg .am-f label,.pg .am-bus label{display:block;font-size:15px;font-weight:500;margin-bottom:8px}
+.pg .am-f .row,.pg .am-bus .row{display:flex}
+.pg .am-f input,.pg .am-bus input{flex:1;min-width:0;height:56px;padding:0 14px;border:1px solid #8C877D;border-right:0;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:17px}
+.pg .am-f input:hover,.pg .am-bus input:hover{border-color:#161512}
+.pg .am-f input::placeholder,.pg .am-bus input::placeholder{color:#6E695F}
+.pg .am-f .bt,.pg .am-bus .bt{flex:none;justify-content:center}
+.pg .am-ay{margin-top:8px;font-size:14px;color:#57534B;max-width:44em}
+
+/* filtros, cuenta y resultados */
+.pg .am-fl{margin-top:28px;min-width:0}
+.pg .am-fl:empty{display:none}
+.pg .am-n{font-size:15px;color:#57534B;margin:0 0 16px}
+.pg .am-fl:empty+.am-n{margin-top:24px}
+.pg .am-r{min-width:0}
+
+/* tarjeta: sellos (bomba de agua, ABS) y "Aplica en" */
+.pg .am-pc .de{-webkit-line-clamp:3;line-clamp:3}
+.pg .am-tg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pg .am-tg span{font-size:13px;line-height:1.4;padding:2px 8px;border:1px solid #8C877D;color:#161512}
+.pg .am-ap{font-size:14px;line-height:1.45;color:#57534B;margin-top:8px;overflow-wrap:anywhere}
+.pg .am-ap b{font-weight:500;color:#161512}
+
+/* sin resultados */
+.pg .am-acc{display:flex;flex-wrap:wrap;column-gap:24px;row-gap:4px}
+
+@media (max-width:520px){
+.pg .am-f .row,.pg .am-bus .row{flex-direction:column}
+.pg .am-f input,.pg .am-bus input{flex:none;width:100%;border-right:1px solid #8C877D}
+.pg .am-f .bt,.pg .am-bus .bt{width:100%;margin-top:8px}
+}

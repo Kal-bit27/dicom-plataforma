@@ -20,6 +20,43 @@ TIPOS = {
     'Wheel Bearing Grease': 'Grasa para rodamientos de rueda',
     'Kits de distribución': 'Kit de distribución',
 }
+MEDIDAS = {
+    'Clutch Disc Diameter': 'Diámetro del disco de embrague', 'Clutch Disc Spline Quantity': 'Estrías del disco',
+    'Input Shaft Diameter': 'Diámetro de la flecha de mando', 'Length': 'Largo', 'Width': 'Ancho', 'Height': 'Alto',
+    'Outside Diameter': 'Diámetro exterior', 'Inside Diameter': 'Diámetro interior',
+    'Pulley 1 Mount Hole Diameter': 'Diámetro del barreno de montaje de la polea', 'Pulley 1 Width': 'Ancho de la polea',
+    'Pulley Groove Quantity': 'Canales de la polea', 'Pad Wear Sensor Type': 'Sensor de desgaste',
+    'Rotor Thickness': 'Espesor del disco', 'Minimum Thickness': 'Espesor mínimo', 'Bolt Hole Quantity': 'Número de barrenos',
+    'Rotor Center Bore Inside Diameter': 'Diámetro del centro del disco', 'Rotor Hat Depth': 'Altura de la campana',
+    'Flange Diameter': 'Diámetro de la brida', 'Brake Pilot Diameter': 'Diámetro piloto del freno',
+    'Wheel Stud Quantity': 'Número de birlos', 'Bolt Hole Diameter': 'Diámetro del círculo de barrenos',
+    'Anchura total': 'Ancho total', 'Drum Inside Diameter': 'Diámetro interior del tambor',
+    'Minimum Drum Diameter': 'Diámetro máximo de desgaste del tambor', 'Brake Drum Diameter': 'Diámetro del tambor',
+    'Drum Bolt Hole Quantity': 'Barrenos del tambor', 'Drum Center Bore Diameter': 'Diámetro del centro del tambor',
+    'Outer diameter wheel centering 1': 'Diámetro de centrado de la rueda', 'Outer diameter knuckle centering 1': 'Diámetro de centrado del mango',
+    'Width wheel flange - knuckle flange': 'Distancia entre brida de rueda y brida del mango',
+    'Bearing Width': 'Ancho del rodamiento', 'Bearing Width Outer Ring': 'Ancho del aro exterior',
+    'Bearing Outside Diameter': 'Diámetro exterior del rodamiento', 'Bearing Inside Diameter': 'Diámetro interior del rodamiento',
+    'Hub Pilot Diameter': 'Diámetro piloto de la maza', 'Hub Bolt Hole Diameter': 'Diámetro de barrenos de la maza',
+    'Master Cylinder Port Quantity': 'Número de puertos', 'Master Cylinder Bore Diameter': 'Diámetro del cilindro',
+    'Positive Offset': 'Desplazamiento (offset)', 'Stud Thread Diameter': 'Rosca del birlo',
+    'Inner diameter CRB (di)': 'Diámetro interior del collarín', 'Clutch contact diameter ddruck': 'Diámetro de contacto con el embrague',
+    'Output Shaft Spline Quantity': 'Estrías de la flecha de salida', 'Input Shaft Spline Quantity': 'Estrías de la flecha de entrada',
+    'Output Shaft Length': 'Largo de la flecha de salida', 'Pilot Diameter': 'Diámetro piloto', 'Clutch Diameter': 'Diámetro del embrague',
+    'Outer diameter pilot bearing D': 'Diámetro exterior del balero piloto', 'Inner diameter pilot bearing d': 'Diámetro interior del balero piloto',
+    'Total width pilot bearing B': 'Ancho del balero piloto',
+}
+SIN_UNIDAD = re.compile(r'Quantity|Type|Estrías|Número|Canales|Barrenos|Sensor|Rosca')
+def medidas(txt):
+    out = []
+    for par in str(txt or '').split(';'):
+        if ':' not in par: continue
+        n, v = [x.strip() for x in par.split(':', 1)]
+        es = MEDIDAS.get(n)
+        if not es or not v: continue
+        if re.fullmatch(r'-?\d+(\.\d+)?', v) and not SIN_UNIDAD.search(n) and not SIN_UNIDAD.search(es): v += ' mm'
+        out.append([es, v])
+    return out
 def clave(s): return re.sub(r'[^A-Z0-9]', '', str(s).upper())
 def limpio(s): return re.sub(r'\s+', ' ', str(s or '')).strip()
 filas = json.load(open(sys.argv[1], encoding='utf-8'))
@@ -40,6 +77,8 @@ for f in filas:
     a = limpio(f.get('abs'))
     if a.startswith('Sí'): r['a'] = a
     elif a == 'No': r['a'] = 'No'
+    x = medidas(f.get('ficha_tecnica'))
+    if x: r['x'] = x
     e = limpio(f.get('equivalentes_fersa'))
     if e: r['f'] = e
     if r: datos[clave(f['codigo'])] = r

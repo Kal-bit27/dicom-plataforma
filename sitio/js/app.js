@@ -372,7 +372,7 @@ function pinta(v,fn,p){
  ruta.espera=sin;
  vApp.innerHTML=sin?espera():fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');
  pg.classList.toggle('en-pago',v==='pago'&&!sin);pg.classList.toggle('en-carrito',v==='carrito'&&!sin);
- var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Su pedido',masiva:'Cotizaciones masivas',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
+ var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Su pedido',masiva:'Cotizaciones masivas',automotriz:'Automotriz',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
  document.title=(t?t+' · ':'')+'DICOM';
  if(!ruta.keep){window.scrollTo(0,0);var h1=$('h1',vApp);if(h1)h1.focus({preventScroll:true});}
  ruta.keep=false;

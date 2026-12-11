@@ -56,6 +56,7 @@ Las piezas que muestran "Precio no disponible en línea" sí tienen existencia; 
 - [Preguntas frecuentes](https://www.TU-DOMINIO.com.mx/#preguntas): Qué es un balero y cómo leer su número, envíos, costos de envío, factura, pago y cómo cotizar.
 - [Buscar por número de parte](https://www.TU-DOMINIO.com.mx/#/buscar?q=6205-2RS): Cambie el valor de q por el número de parte que busque.
 - [Buscar por medida](https://www.TU-DOMINIO.com.mx/#medida): Diámetro interior, diámetro exterior y ancho en milímetros.
+- [Refacciones automotrices](https://www.TU-DOMINIO.com.mx/#/automotriz?q=Aveo%202012): Kits de distribución, embragues LuK, mazas y rodamientos de rueda y frenos; busque por marca, modelo y año del vehículo o por número de parte.
 
 ## Contacto
 

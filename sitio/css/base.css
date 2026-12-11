@@ -35,6 +35,8 @@ body{margin:0}
 .pg .ic:hover{color:#11754D}
 .pg .mn{display:none;height:44px;padding:0 16px;margin-right:6px;border:1px solid #161512;border-radius:0;background:transparent;color:#161512;font:inherit;font-weight:500;font-size:16px;cursor:pointer}
 .pg .ms{display:none}
+/* con los ocho enlaces (Automotriz incluido), entre 1181 y 1400 px el menú se aprieta para caber en un renglón */
+@media (min-width:1181px) and (max-width:1400px){.pg .hd nav{column-gap:24px}.pg .nv{gap:16px}.pg .nv a{font-size:15px}}
 
 /* portada oscura (del estilo 8) con el rodamiento de cono y taza */
 .pg .hero{--hh:77px;--stg:clamp(600px, calc(100vh - 122px), 860px);position:relative;background:#161513;color:#ECE8E1}

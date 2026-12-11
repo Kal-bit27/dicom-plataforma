@@ -376,6 +376,7 @@ X.V.p=function(prm){
   if(au.b===1||au.b===0)sp.push(['Bomba de agua',au.b?'Incluida':'No incluida']);
   if(au.a)sp.push(['Sensor ABS',au.a==='No'?'Sin ABS':esc(au.a.replace(/^Sí/,'Con ABS'))]);
   if(au.f)sp.push(['Equivalente Fersa',esc(au.f)]);
+  (au.x||[]).forEach(function(m){sp.push([m[0],esc(m[1])]);});
  }
  if(termo)sp.push(['Caja','Termoplástica'],['Inserto','Acero inoxidable']);
  var dts=termo?p.datos.filter(function(x){return x!=='Caja termoplástica'&&x!=='Inserto de acero inoxidable';}):p.datos;
