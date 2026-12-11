@@ -1,0 +1,35 @@
+/* Preguntas frecuentes, código QR de ventas y aviso para navegadores sin JavaScript. */
+
+/* Preguntas frecuentes: misma regla de líneas que la lista de "Entrega y factura". */
+.pg .faq{border-bottom:1px solid #CFCAC0}
+.pg .faq details{border-top:1px solid #CFCAC0}
+.pg .faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:18px 0;font-size:20px;font-weight:500;line-height:1.3}
+.pg .faq summary::-webkit-details-marker{display:none}
+.pg .faq summary::after{content:"";flex:none;width:14px;height:14px;margin-top:6px;background:linear-gradient(currentColor,currentColor) center/14px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 14px no-repeat}
+.pg .faq details[open] summary::after{background:linear-gradient(currentColor,currentColor) center/14px 1.5px no-repeat}
+.pg .faq summary:hover{color:#11754D}
+.pg .faq details p{max-width:40em;padding:0 38px 26px 0}
+.pg .faq details p a{font-weight:500;text-underline-offset:4px}
+
+/* Código QR en "Atención y contacto". */
+.pg .dl .qrv dd{display:flex;align-items:flex-start;gap:24px}
+.pg .qr{flex:none;display:block;width:148px;height:148px;border:1px solid #CFCAC0}
+.pg .qrt{display:block;max-width:24em}
+.pg .qrt .lk{display:block;margin-top:6px}
+
+/* Código QR en el pie. */
+.pg .ft .qrf{margin-top:14px}
+.pg .ft .qrf a{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:0;padding:0;font-size:14px;color:#B8B3A8}
+.pg .ft .qrf img{display:block;width:112px;height:112px}
+
+/* Aviso cuando el navegador no ejecuta JavaScript. */
+.pg .nojs{margin:0;padding:12px 64px;background:#161512;color:#EEEBE4;font-size:15px}
+.pg .nojs a{color:inherit;font-weight:500}
+
+@media (max-width: 900px){
+ .pg .nojs{padding:12px 20px}
+ .pg .faq summary{font-size:18px}
+}
+@media (max-width: 520px){
+ .pg .dl .qrv dd{flex-direction:column;gap:14px}
+}
