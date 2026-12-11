@@ -66,7 +66,7 @@ function direccionEnLineas(d: DireccionEnvio): string[] {
   ].filter(Boolean);
 }
 
-const ENVIO_POR_COTIZAR = 'Envío por cotizar: un asesor te confirma el costo';
+const ENVIO_POR_COTIZAR = 'Envío por cotizar: un asesor le confirma el costo';
 
 function lineaEnvio(pedido: Pedido): string {
   if (pedido.envio_por_cotizar) return ENVIO_POR_COTIZAR;
@@ -140,15 +140,15 @@ export function correoAvisoPedidoPagado(pedido: Pedido, pago: PagoMercadoPago): 
 // Confirmacion al cliente. Sin costos, sin utilidad y sin mencionar proveedores.
 export function correoConfirmacionCliente(pedido: Pedido): ContenidoCorreo {
   const direccion = direccionEnLineas(pedido.direccion_envio);
-  const aviso = 'A este correo te enviaremos tu factura y, si llegara a ocurrir, '
+  const aviso = 'A este correo le enviaremos su factura y, si llegara a ocurrir, '
     + 'cualquier aviso de cancelación o reembolso.';
-  const html = `<h2>Gracias por tu compra, ${h(pedido.nombre)}</h2>`
-    + `<p>Recibimos el pago de tu pedido <b>${h(pedido.folio)}</b> en DICOM.</p>`
+  const html = `<h2>Gracias por su compra, ${h(pedido.nombre)}</h2>`
+    + `<p>Recibimos el pago de su pedido <b>${h(pedido.folio)}</b> en DICOM.</p>`
     + tablaRenglones(pedido)
     + `<p><b>Se enviará a:</b><br>${direccion.map(h).join('<br>')}</p>`
     + `<p>${aviso}</p><p>DICOM</p>`;
-  const texto = `Gracias por tu compra, ${pedido.nombre}\n\n`
-    + `Recibimos el pago de tu pedido ${pedido.folio} en DICOM.\n\n`
+  const texto = `Gracias por su compra, ${pedido.nombre}\n\n`
+    + `Recibimos el pago de su pedido ${pedido.folio} en DICOM.\n\n`
     + `${renglonesEnTexto(pedido)}\n\n`
     + `Se enviará a:\n${direccion.join('\n')}\n\n${aviso}\n\nDICOM\n`;
   return { asunto: `DICOM · Pedido ${pedido.folio} pagado`, html, texto };

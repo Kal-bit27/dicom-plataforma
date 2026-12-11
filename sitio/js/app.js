@@ -124,7 +124,7 @@ function habil(t){var x=new Date(t),w=x.getUTCDay();return w>0&&w<6&&!feriados(x
 /* cuenta regresiva al corte: {saleHoy, min, cuando: 'hoy' | 'mañana' | 'el lunes', texto} */
 function corte(){
  var h=horaMx(),min=CORTE*60-(h.h*60+h.m),f=Date.UTC(h.y,h.mo-1,h.da),DIA=864e5;
- if(habil(f)&&min>0){var hh=Math.floor(min/60),mm=min%60;return {saleHoy:true,min:min,cuando:'hoy',texto:'Sale hoy si pagas dentro de '+(hh?hh+' h'+(mm?' '+mm+' min':''):mm+' min')};}
+ if(habil(f)&&min>0){var hh=Math.floor(min/60),mm=min%60;return {saleHoy:true,min:min,cuando:'hoy',texto:'Sale hoy si paga dentro de '+(hh?hh+' h'+(mm?' '+mm+' min':''):mm+' min')};}
  var n=1;while(!habil(f+n*DIA))n++;
  var c=n===1?'mañana':'el '+DIAS[new Date(f+n*DIA).getUTCDay()];
  return {saleHoy:false,min:0,cuando:c,texto:'Sale '+c};
@@ -267,11 +267,11 @@ function tarjeta(id){
 }
 function migas(a){return '<nav class="bc" aria-label="Ruta"><a href="#/">Inicio</a>'+a.map(function(x,i){return '<span aria-hidden="true">/</span>'+(x[1]?'<a href="'+x[1]+'">'+esc(x[0])+'</a>':'<span aria-current="page">'+esc(x[0])+'</span>');}).join('')+'</nav>';}
 /* barra de avance hacia el envío gratis; con piezas de gran peso, el aviso de envío por cotizar */
-function tramo(e){var f=$m(e.falta);return e.k==='gratis'?'Ya tienes envío gratis':e.avance>=0.9?'Estás a punto: solo '+f+' más':e.avance>=0.7?'Ya casi: te faltan '+f:'Te faltan '+f+' para el envío gratis';}
+function tramo(e){var f=$m(e.falta);return e.k==='gratis'?'Ya tiene envío gratis':e.avance>=0.9?'Está a punto: solo '+f+' más':e.avance>=0.7?'Ya casi: le faltan '+f:'Le faltan '+f+' para el envío gratis';}
 function envioCorto(){var e=totales().env;return e.k==='cotizar'?'El envío de este pedido se cotiza aparte.':tramo(e)+'.';}
 var avPrev=null;
 function barra(e){
- if(e.k==='cotizar')return '<div class="envb cz"><p><b>Envío por cotizar.</b> Tu pedido lleva piezas de gran peso o con peso sin confirmar: un asesor te confirma el costo del envío antes de despachar. El total no lo incluye.</p></div>';
+ if(e.k==='cotizar')return '<div class="envb cz"><p><b>Envío por cotizar.</b> Su pedido lleva piezas de gran peso o con peso sin confirmar: un asesor le confirma el costo del envío antes de despachar. El total no lo incluye.</p></div>';
  var pc=Math.round(e.avance*100),t=tramo(e),de=avPrev==null?e.avance:avPrev;
  return '<div class="envb'+(e.k==='gratis'?' ok':'')+'"><p id="envb-t">'+esc(t)+'</p><div class="envb-b" role="progressbar" aria-labelledby="envb-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pc+'" aria-valuetext="'+esc(pc+' %. '+t)+'"><i style="transform:scaleX('+de+')" data-a="'+e.avance+'"></i></div>'+
   (e.k==='gratis'?'':'<p class="envb-n">'+ENVIO_TXT+'</p>')+'</div>';
@@ -314,7 +314,7 @@ V.buscar=function(p){
  if(p.l&&LIN[clave(p.l)]){p.t=p.t||LIN[clave(p.l)];delete p.l;}
  var q=p.q||'';
  if(p.l&&!q&&!p.d){
-  return seccion('h-res',[['Búsqueda']],p.l,'Sobre cotización.','<div class="vacio"><p>La línea de '+esc(p.l.toLowerCase())+' se cotiza directo con un asesor.</p><p>Mándanos el número de parte o la placa de tu equipo y te respondemos con precio y tiempo de entrega el mismo día hábil.</p><p><a class="lk" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+p.l+': ')+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></p></div>');
+  return seccion('h-res',[['Búsqueda']],p.l,'Sobre cotización.','<div class="vacio"><p>La línea de '+esc(p.l.toLowerCase())+' se cotiza directo con un asesor.</p><p>Envíenos el número de parte o la placa de su equipo y le respondemos con precio y tiempo de entrega el mismo día hábil.</p><p><a class="lk" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+p.l+': ')+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></p></div>');
  }
  var base=q?buscar(q):p.d?porMedida(+p.d,+p.D,+p.B):ordListado();
  var MS=null,mq=p.m||'';if(mq){MS={};var cm0=clave(mq);MARCAS.forEach(function(m,i){if(clave(m)===cm0)MS[i]=1;});}
@@ -327,8 +327,8 @@ V.buscar=function(p){
   chips('tipo',ct,function(k){return k===t;},function(k){return grupoNom(k,1);},function(k){return url(p,{t:k,n:null});},'Todos');
  var n=Math.max(24,+p.n||24),pag=ids.slice(0,n);
  var cuerpo=ids.length?fil+'<ul class="pd r3">'+pag.map(tarjeta).join('')+'</ul>'+(ids.length>n?'<p class="vmn">Mostrando '+num(n)+' de '+num(ids.length)+'.</p><button type="button" class="vm" data-go="'+url(p,{n:n+24})+'" data-keep>Mostrar más piezas</button>':'')
-  :soloMarca?'<div class="vacio"><p>Las piezas de '+esc(mnom)+' se cotizan directo con un asesor.</p><p>Mándanos el número de parte o la placa de tu equipo y te respondemos con precio y tiempo de entrega el mismo día hábil.</p><p><a class="lk" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+mnom+': ')+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></p></div>'
-  :fil+'<div class="vacio"><p>No encontramos esa pieza en el catálogo en línea.</p><p>Revisa el número de parte o escríbenos: la cotizamos el mismo día hábil.</p><p><a class="lk" href="'+WA+'" target="_blank" rel="noopener">Preguntar por WhatsApp</a></p></div>';
+  :soloMarca?'<div class="vacio"><p>Las piezas de '+esc(mnom)+' se cotizan directo con un asesor.</p><p>Envíenos el número de parte o la placa de su equipo y le respondemos con precio y tiempo de entrega el mismo día hábil.</p><p><a class="lk" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+mnom+': ')+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></p></div>'
+  :fil+'<div class="vacio"><p>No encontramos esa pieza en el catálogo en línea.</p><p>Revise el número de parte o escríbanos: la cotizamos el mismo día hábil.</p><p><a class="lk" href="'+WA+'" target="_blank" rel="noopener">Preguntar por WhatsApp</a></p></div>';
  var cuenta=(soloMarca&&!ids.length)?'Sobre cotización.':(ids.length===1?'1 pieza':num(ids.length)+' piezas')+(mq&&!soloMarca?' de '+esc(mnom):'')+'. Precios más IVA.';
  return seccion('h-res',[['Búsqueda']],titulo,cuenta,cuerpo);
 };
@@ -342,14 +342,14 @@ function conocida(k,v){
 function aviso(id,h1,cuerpo,rol){return '<section class="sec pv" aria-labelledby="'+id+'"><div class="w g"><div class="ok1"'+(rol?' role="'+rol+'"':'')+'><h1 class="h1" id="'+id+'" tabindex="-1">'+h1+'</h1>'+cuerpo+'</div></div></section>';}
 var CONTACTO='<a class="lk" href="'+WA+'" target="_blank" rel="noopener">WhatsApp 56 1129 4121</a><a class="lk" href="mailto:'+CORREO+'">'+CORREO+'</a>';
 V.nada=function(){
- return aviso('h-nada','No encontramos esta página.','<p>La dirección está incompleta o la página ya no existe. Busca la pieza por número de parte o sigue desde uno de estos enlaces.</p>'+
+ return aviso('h-nada','No encontramos esta página.','<p>La dirección está incompleta o la página ya no existe. Busque la pieza por número de parte o continúe desde uno de estos enlaces.</p>'+
   '<form class="bus2" role="search"><label for="q-nada">Número de parte</label><div class="row"><input id="q-nada" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Ej. 6205-2RS, UCP205, 30207"><button type="submit" class="bt">Buscar</button></div></form>'+
   '<p class="acc"><a class="lk" href="#/">Inicio</a><a class="lk" href="#/buscar?todo=1">Catálogo completo</a><a class="lk" href="#/carrito">Carrito</a><a class="lk" href="#contacto">Atención y contacto</a></p>');
 };
 /* vistas que necesitan el catálogo mientras llega datos.json, o si no llegó */
 function espera(){
  if(cargando)return aviso('h-carga','Cargando el catálogo…','<p>Un momento: estamos trayendo precios y existencias.</p>','status');
- return aviso('h-carga','No pudimos cargar el catálogo.','<p>Revisa tu conexión y vuelve a intentar. Si sigue sin cargar, escríbenos y te atendemos por WhatsApp o por correo.</p><p class="acc"><button type="button" class="bt" data-reintenta>Reintentar</button>'+CONTACTO+'</p>','alert');
+ return aviso('h-carga','No pudimos cargar el catálogo.','<p>Revise su conexión e intente de nuevo. Si sigue sin cargar, escríbanos y le atendemos por WhatsApp o por correo.</p><p class="acc"><button type="button" class="bt" data-reintenta>Reintentar</button>'+CONTACTO+'</p>','alert');
 }
 
 /* ---------- navegación ---------- */
@@ -372,7 +372,7 @@ function pinta(v,fn,p){
  ruta.espera=sin;
  vApp.innerHTML=sin?espera():fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');
  pg.classList.toggle('en-pago',v==='pago'&&!sin);pg.classList.toggle('en-carrito',v==='carrito'&&!sin);
- var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',masiva:'Cotizaciones masivas',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
+ var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Su pedido',masiva:'Cotizaciones masivas',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
  document.title=(t?t+' · ':'')+'DICOM';
  if(!ruta.keep){window.scrollTo(0,0);var h1=$('h1',vApp);if(h1)h1.focus({preventScroll:true});}
  ruta.keep=false;
@@ -387,7 +387,7 @@ document.addEventListener('click',function(ev){
  /* data-add sin número es el botón de la cotización masiva (mismo efecto de compra); lo atiende js/masiva.js */
  var b=ev.target.closest('[data-add]');if(b&&!/^\d+$/.test(b.dataset.add))b=null;
  if(b){var q=1;if(b.dataset.qty){q=Math.max(1,parseInt($(b.dataset.qty).value,10)||1);}var n=agrega(b.dataset.add,q),hay=tope(b.dataset.add);
-  if(b.dataset.qty){$('#pmsg').innerHTML=(n===q?'Agregado al carrito. ':n>0?'Solo hay '+hay+' en existencia: agregamos '+n+'. ':'Solo hay '+hay+' en existencia y ya están en tu carrito. ')+esc(envioCorto())+' <a href="#/carrito">Ver carrito</a>';}
+  if(b.dataset.qty){$('#pmsg').innerHTML=(n===q?'Agregado al carrito. ':n>0?'Solo hay '+hay+' en existencia: agregamos '+n+'. ':'Solo hay '+hay+' en existencia y ya están en su carrito. ')+esc(envioCorto())+' <a href="#/carrito">Ver carrito</a>';}
   else{var o=b.firstChild.textContent;b.firstChild.textContent=n>0?'Agregado':'Sin más piezas';b.setAttribute('data-ok','');setTimeout(function(){b.firstChild.textContent=o;b.removeAttribute('data-ok');},1600);}
   return;}
  b=ev.target.closest('[data-mas]');if(b){var m=b.previousElementSibling,ab=m.hidden;m.hidden=!ab;b.setAttribute('aria-expanded',ab);b.textContent=ab?'Menos '+b.dataset.mas:'Más '+b.dataset.mas+' ('+m.children.length+')';return;}

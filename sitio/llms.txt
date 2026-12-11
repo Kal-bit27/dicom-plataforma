@@ -54,7 +54,7 @@ Las piezas que muestran "Precio no disponible en línea" sí tienen existencia; 
 
 - [Tienda en línea](https://www.TU-DOMINIO.com.mx/): Portada con tipos de pieza, líneas de producto, marcas, entrega y factura, contacto y preguntas frecuentes.
 - [Preguntas frecuentes](https://www.TU-DOMINIO.com.mx/#preguntas): Qué es un balero y cómo leer su número, envíos, costos de envío, factura, pago y cómo cotizar.
-- [Buscar por número de parte](https://www.TU-DOMINIO.com.mx/#/buscar?q=6205-2RS): Cambia el valor de q por el número de parte que buscas.
+- [Buscar por número de parte](https://www.TU-DOMINIO.com.mx/#/buscar?q=6205-2RS): Cambie el valor de q por el número de parte que busque.
 - [Buscar por medida](https://www.TU-DOMINIO.com.mx/#medida): Diámetro interior, diámetro exterior y ancho en milímetros.
 
 ## Contacto

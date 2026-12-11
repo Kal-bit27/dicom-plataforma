@@ -16,7 +16,7 @@ function addable(i){var r=X.cat[i];return !!r&&!r[11]&&r[5]>0&&r[3]>0;}
 /* de dónde sale: la promesa de "sale hoy" solo vale para renglones con la cantidad completa en CDMX */
 function salida(ks){
  var hoy=0,otra=0;ks.forEach(function(k){var p=X.pieza(k),q=cart[k].q;if(q<=p.cdmx)hoy+=q;else otra+=q;});
- if(!hoy)return '<p class="hoy"><span>'+(otra===1?'Tu pieza viene de otra sucursal: tarda':'Tus piezas vienen de otra sucursal: tardan')+' 2 a 3 días hábiles en salir.</span></p>';
+ if(!hoy)return '<p class="hoy"><span>'+(otra===1?'Su pieza viene de otra sucursal: tarda':'Sus piezas vienen de otra sucursal: tardan')+' 2 a 3 días hábiles en salir.</span></p>';
  return '<p class="hoy"><b data-cuenta></b>'+(otra?'<span>'+pl(hoy,'pieza sale','piezas salen')+' de CDMX; '+pl(otra,'tarda','tardan')+' 2 a 3 días hábiles porque '+(otra===1?'viene':'vienen')+' de otra sucursal.</span>':'')+'</p>';
 }
 /* "Suelen pedirse juntas": la misma medida en otra marca y lo más pedido del mismo grupo, con existencia y fuera del carrito */
@@ -38,18 +38,18 @@ function compacta(i){
  return '<li class="sj">'+X.fotoHtml(p)+'<div><p class="mk2">'+esc(X.marcaVis(p.marca))+'</p><h3><a href="#/p/'+i+'">'+esc(p.parte)+'</a></h3><p class="de">'+esc(X.desc(p))+'</p></div><p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="ex"'+X.sale(e)+'>'+esc(e.t)+'</p><button type="button" class="bt" data-add="'+i+'" data-car>Agregar<span class="vh">&nbsp;'+esc(X.marcaVis(p.marca)+' '+p.parte)+' al carrito</span></button></li>';
 }
 function agregaHtml(vacio){
- return '<div class="agr"><label for="q-agr">'+(vacio?'Busca una pieza':'Agrega otra pieza')+'</label><div class="agr-c"><input id="q-agr" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug-agr" aria-autocomplete="list" aria-describedby="agr-h" placeholder="Número de parte, por ejemplo 6204"><div class="agr-l" id="sug-agr" role="listbox" aria-label="Piezas con existencia" hidden></div></div>'+
- '<p class="agr-h" id="agr-h">Elige con las flechas y Enter: la pieza entra directo a tu carrito.</p><p class="agr-m" id="agr-m" role="status"></p></div>';
+ return '<div class="agr"><label for="q-agr">'+(vacio?'Busque una pieza':'Agregue otra pieza')+'</label><div class="agr-c"><input id="q-agr" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug-agr" aria-autocomplete="list" aria-describedby="agr-h" placeholder="Número de parte, por ejemplo 6204"><div class="agr-l" id="sug-agr" role="listbox" aria-label="Piezas con existencia" hidden></div></div>'+
+ '<p class="agr-h" id="agr-h">Elija con las flechas y Enter: la pieza entra directo a su carrito.</p><p class="agr-m" id="agr-m" role="status"></p></div>';
 }
 /* orden: piezas, resumen con el botón de pago, agregar otra pieza y sugerencias; en escritorio el resumen va a la derecha.
    En celular, una barra fija con el total y "Continuar al pago" mientras el botón del resumen no está a la vista. */
 X.V.carrito=function(){
  var ks=Object.keys(cart);
- if(!ks.length)return '<section class="sec pv" aria-labelledby="h-car"><div class="w g">'+X.migas([['Carrito']])+'<div class="sh"><h1 class="t h1" id="h-car" tabindex="-1">Carrito</h1></div><div class="sc"><div class="vacio"><p>Tu carrito está vacío.</p><p>Busca por número de parte o por medida y agrega las piezas que necesitas.</p></div>'+agregaHtml(true)+'</div></div></section>';
+ if(!ks.length)return '<section class="sec pv" aria-labelledby="h-car"><div class="w g">'+X.migas([['Carrito']])+'<div class="sh"><h1 class="t h1" id="h-car" tabindex="-1">Carrito</h1></div><div class="sc"><div class="vacio"><p>Su carrito está vacío.</p><p>Busque por número de parte o por medida y agregue las piezas que necesita.</p></div>'+agregaHtml(true)+'</div></div></section>';
  var sj=juntas(ks),t=X.totales();
- return '<section class="sec pv car" aria-labelledby="h-car"><div class="w g">'+X.migas([['Carrito']])+'<div class="sh"><h1 class="t h1" id="h-car" tabindex="-1">Carrito</h1><p class="n">Precios más IVA. Revisa cantidades y tiempos de entrega antes de pagar.</p><a class="lk" href="#buscar">Seguir comprando</a></div>'+
+ return '<section class="sec pv car" aria-labelledby="h-car"><div class="w g">'+X.migas([['Carrito']])+'<div class="sh"><h1 class="t h1" id="h-car" tabindex="-1">Carrito</h1><p class="n">Precios más IVA. Revise cantidades y tiempos de entrega antes de pagar.</p><a class="lk" href="#buscar">Seguir comprando</a></div>'+
  '<div class="main2">'+salida(ks)+'<ul class="cis">'+ks.map(function(k){var p=X.pieza(k),c=cart[k],e=X.entrega(p,c.q);return '<li class="ci">'+X.fotoHtml(p)+'<div><p class="mk2">'+esc(X.marcaVis(p.marca))+'</p><h3><a href="#/p/'+k+'">'+esc(p.parte)+'</a></h3><p class="ex"'+X.sale(e)+'>'+esc(e.t)+'</p></div><p class="im">'+$m(X.r2(p.precio*c.q))+'<small>'+$m(p.precio)+' c/u</small></p><div class="ac"><div class="qty sm"><button type="button" data-cq="-1" data-id="'+k+'" aria-label="Quitar una pieza de '+esc(p.parte)+'">−</button><input type="number" inputmode="numeric" min="1" max="'+X.tope(k)+'" value="'+c.q+'" data-cid="'+k+'" aria-label="Cantidad de '+esc(p.parte)+'"><button type="button" data-cq="1" data-id="'+k+'" aria-label="Agregar una pieza de '+esc(p.parte)+'">+</button></div><button type="button" class="lkb" data-del="'+k+'">Quitar<span class="vh"> '+esc(p.parte)+'</span></button></div></li>';}).join('')+'</ul></div>'+
- '<aside class="side" aria-label="Resumen del pedido"><h2>Resumen</h2>'+X.resumen('<a class="bt" id="car-pagar" href="#/pago">Continuar al pago</a><p class="nt">'+(api()?'Pago seguro con Mercado Pago. Puedes comprar sin crear cuenta.':'Sin crear cuenta. Ventas confirma tu pedido y te manda la liga de pago de Mercado Pago.')+'</p>')+'</aside>'+
+ '<aside class="side" aria-label="Resumen del pedido"><h2>Resumen</h2>'+X.resumen('<a class="bt" id="car-pagar" href="#/pago">Continuar al pago</a><p class="nt">'+(api()?'Pago seguro con Mercado Pago. Puede comprar sin crear cuenta.':'Sin crear cuenta. Ventas confirma su pedido y le manda la liga de pago de Mercado Pago.')+'</p>')+'</aside>'+
  '<div class="main2 car-mas">'+agregaHtml(false)+
  (sj.length?'<section class="sjs" aria-labelledby="h-sj"><h2 id="h-sj">Suelen pedirse juntas</h2><ul>'+sj.map(compacta).join('')+'</ul></section>':'')+'</div>'+
  '<div class="barc" id="barc"><p><span>'+(t.env.k==='cotizar'?'Total sin envío':'Total')+'</span><b>'+$m(t.t)+'</b></p><a class="bt" href="#/pago">Continuar al pago</a></div></div></section>';
@@ -72,7 +72,7 @@ function pintaAgr(){
  cierraAgr();
  if(!ids.length){if(X.clave(q).length>=3)$('#agr-m').textContent='No encontramos piezas con existencia con ese número.';return;}
  $('#agr-m').textContent='';
- lb.innerHTML=ids.map(function(i){var p=X.pieza(i);return '<div role="option" id="agr-'+i+'" aria-selected="false" data-agr="'+i+'"><span><b>'+esc(p.parte)+'</b> · '+esc(X.marcaVis(p.marca))+'<small>'+esc(X.entrega(p,1).t)+(cart[i]?' · ya está en tu carrito':'')+'</small></span><i>'+$m(p.precio)+'</i></div>';}).join('');
+ lb.innerHTML=ids.map(function(i){var p=X.pieza(i);return '<div role="option" id="agr-'+i+'" aria-selected="false" data-agr="'+i+'"><span><b>'+esc(p.parte)+'</b> · '+esc(X.marcaVis(p.marca))+'<small>'+esc(X.entrega(p,1).t)+(cart[i]?' · ya está en su carrito':'')+'</small></span><i>'+$m(p.precio)+'</i></div>';}).join('');
  lb.hidden=false;inp.setAttribute('aria-expanded','true');
 }
 function marcaAgr(n){var os=$$('#sug-agr [role="option"]');if(!os.length)return;asel=(n+os.length)%os.length;os.forEach(function(o,i){o.setAttribute('aria-selected',i===asel);o.classList.toggle('on',i===asel);});$('#q-agr').setAttribute('aria-activedescendant',os[asel].id);os[asel].scrollIntoView({block:'nearest'});}
@@ -81,7 +81,7 @@ function trasAgregar(id,n,foco){
  var p=X.pieza(id),nom=X.marcaVis(p.marca)+' '+p.parte;
  X.repinta();
  var f=foco();if(f)f.focus({preventScroll:true});
- var msg=n>0?'Agregaste '+nom+'. Subtotal: '+$m(X.totales().s)+' más IVA. '+X.envioCorto():'Ya tienes en tu carrito todas las piezas en existencia de '+nom+'.';
+ var msg=n>0?'Agregó '+nom+'. Subtotal: '+$m(X.totales().s)+' más IVA. '+X.envioCorto():'Ya tiene en su carrito todas las piezas en existencia de '+nom+'.';
  setTimeout(function(){var m=$('#agr-m');if(m)m.textContent=msg;},80);
 }
 function agregaOpcion(id){var n=X.agrega(id,1);trasAgregar(id,n,function(){return $('#q-agr');});}
@@ -107,22 +107,22 @@ X.V.pago=function(){
  var ks=Object.keys(cart),hay=ks.some(function(k){return cart[k].q<=X.pieza(k).cdmx;}),A=api();
  function f(id,l,o){o=o||{};return '<label class="fld '+(o.w||'')+'" for="'+id+'"><span>'+l+(o.opt?' <small style="display:inline">(opcional)</small>':'')+'</span><input id="'+id+'" name="'+id+'" type="'+(o.t||'text')+'"'+(o.im?' inputmode="'+o.im+'"':'')+(o.ac?' autocomplete="'+o.ac+'"':'')+(o.opt?'':' required')+(o.pat?' pattern="'+o.pat+'"':'')+(o.mx?' maxlength="'+o.mx+'"':'')+' aria-describedby="'+id+'-e">'+(o.h?'<small>'+o.h+'</small>':'')+'<small class="er" id="'+id+'-e" role="alert"></small></label>';}
  var edos='Aguascalientes,Baja California,Baja California Sur,Campeche,Chiapas,Chihuahua,Ciudad de México,Coahuila,Colima,Durango,Estado de México,Guanajuato,Guerrero,Hidalgo,Jalisco,Michoacán,Morelos,Nayarit,Nuevo León,Oaxaca,Puebla,Querétaro,Quintana Roo,San Luis Potosí,Sinaloa,Sonora,Tabasco,Tamaulipas,Tlaxcala,Veracruz,Yucatán,Zacatecas'.split(',');
- return '<section class="sec pv" aria-labelledby="h-pago"><div class="w g">'+X.migas([['Carrito','#/carrito'],['Pago']])+'<div class="sh"><h1 class="t h1" id="h-pago" tabindex="-1">Pago</h1><p class="n">'+(api()?'Sin crear cuenta: llena tus datos de contacto y de entrega, y paga en Mercado Pago.':'Sin crear cuenta: llena tus datos de contacto y de entrega. Ventas confirma la existencia y te manda la liga de pago de Mercado Pago.')+'</p><a class="lk" href="#/carrito">Volver al carrito</a></div>'+
+ return '<section class="sec pv" aria-labelledby="h-pago"><div class="w g">'+X.migas([['Carrito','#/carrito'],['Pago']])+'<div class="sh"><h1 class="t h1" id="h-pago" tabindex="-1">Pago</h1><p class="n">'+(api()?'Sin crear cuenta: llene sus datos de contacto y de entrega, y pague en Mercado Pago.':'Sin crear cuenta: llene sus datos de contacto y de entrega. Ventas confirma la existencia y le manda la liga de pago de Mercado Pago.')+'</p><a class="lk" href="#/carrito">Volver al carrito</a></div>'+
  '<form class="main2" id="f-pago" novalidate>'+
- '<fieldset class="fs"><legend><span>1</span>Contacto</legend><p class="hint">A este correo y teléfono te enviamos la confirmación del pedido, la guía de envío y la factura. También te avisamos ahí si hay algún problema, una cancelación o una devolución.</p><div class="fg">'+f('correo','Correo electrónico',{t:'email',ac:'email',im:'email'})+f('tel','Teléfono a 10 dígitos',{t:'tel',ac:'tel-national',im:'tel'})+'</div></fieldset>'+
+ '<fieldset class="fs"><legend><span>1</span>Contacto</legend><p class="hint">A este correo y teléfono le enviamos la confirmación del pedido, la guía de envío y la factura. También le avisamos ahí si hay algún problema, una cancelación o una devolución.</p><div class="fg">'+f('correo','Correo electrónico',{t:'email',ac:'email',im:'email'})+f('tel','Teléfono a 10 dígitos',{t:'tel',ac:'tel-national',im:'tel'})+'</div></fieldset>'+
  '<fieldset class="fs"><legend><span>2</span>Entrega</legend><div class="fg">'+f('nombre','Nombre de quien recibe',{w:'w6',ac:'name'})+f('calle','Calle y número',{w:'w4',ac:'address-line1'})+f('cp','Código postal',{w:'w2',im:'numeric',pat:'[0-9]{5}',mx:5,ac:'postal-code'})+f('colonia','Colonia',{ac:'address-line2'})+f('ciudad','Ciudad o municipio',{ac:'address-level2'})+
- '<label class="fld" for="estado">Estado<select id="estado" name="estado" required autocomplete="address-level1" aria-describedby="estado-e"><option value="">Elige un estado</option>'+edos.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select><small class="er" id="estado-e" role="alert"></small></label>'+f('ref','Referencias',{opt:1})+'</div></fieldset>'+
- '<fieldset class="fs"><legend><span>3</span>Factura</legend><label class="ck"><input type="checkbox" id="fact" aria-controls="fact-d" aria-expanded="false"><span>Necesito factura CFDI 4.0 a nombre de una empresa o persona</span></label><div class="fg" id="fact-d" hidden>'+f('rfc','RFC',{w:'w2',pat:'[A-Za-zÑñ&]{3,4}[0-9]{6}[A-Za-z0-9]{3}',mx:13})+f('razon','Nombre o razón social',{w:'w4',h:'Como aparece en tu constancia de situación fiscal.'})+
- '<label class="fld" for="regimen">Régimen fiscal<select id="regimen" name="regimen"><option value="">Elige un régimen</option><option>601 General de Ley Personas Morales</option><option>603 Personas Morales con Fines no Lucrativos</option><option>605 Sueldos y Salarios</option><option>612 Personas Físicas con Actividades Empresariales y Profesionales</option><option>616 Sin obligaciones fiscales</option><option>621 Incorporación Fiscal</option><option>626 Régimen Simplificado de Confianza</option></select><small class="er" id="regimen-e" role="alert"></small></label>'+
- '<label class="fld" for="uso">Uso del CFDI<select id="uso" name="uso"><option>G03 Gastos en general</option><option>G01 Adquisición de mercancías</option><option>I04 Equipo de cómputo y accesorios</option><option>I01 Construcciones</option><option>S01 Sin efectos fiscales</option></select></label>'+f('cpf','Código postal fiscal',{w:'w2',im:'numeric',pat:'[0-9]{5}',mx:5})+'</div><p class="hint" style="margin:8px 0 0">Si no la pides, emitimos la factura a público en general.</p></fieldset>'+
- '<fieldset class="fs"><legend><span>4</span>Forma de pago</legend><p class="hint">El cobro lo procesa Mercado Pago. DICOM no ve ni guarda los datos de tu tarjeta.</p><label class="op"><input type="radio" name="fp" value="tarjeta" checked><span><b>Tarjeta de crédito o débito</b><small>Visa, Mastercard y American Express.</small></span></label><label class="op"><input type="radio" name="fp" value="spei"><span><b>Transferencia SPEI</b><small>Recibes la CLABE al confirmar. El pedido se libera al acreditarse el pago.</small></span></label><label class="op"><input type="radio" name="fp" value="efectivo"><span><b>Efectivo</b><small>Pago en tiendas de conveniencia con una ficha de Mercado Pago.</small></span></label>'+
+ '<label class="fld" for="estado">Estado<select id="estado" name="estado" required autocomplete="address-level1" aria-describedby="estado-e"><option value="">Seleccione un estado</option>'+edos.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select><small class="er" id="estado-e" role="alert"></small></label>'+f('ref','Referencias',{opt:1})+'</div></fieldset>'+
+ '<fieldset class="fs"><legend><span>3</span>Factura</legend><label class="ck"><input type="checkbox" id="fact" aria-controls="fact-d" aria-expanded="false"><span>Necesito factura CFDI 4.0 a nombre de una empresa o persona</span></label><div class="fg" id="fact-d" hidden>'+f('rfc','RFC',{w:'w2',pat:'[A-Za-zÑñ&]{3,4}[0-9]{6}[A-Za-z0-9]{3}',mx:13})+f('razon','Nombre o razón social',{w:'w4',h:'Como aparece en su constancia de situación fiscal.'})+
+ '<label class="fld" for="regimen">Régimen fiscal<select id="regimen" name="regimen"><option value="">Seleccione un régimen</option><option>601 General de Ley Personas Morales</option><option>603 Personas Morales con Fines no Lucrativos</option><option>605 Sueldos y Salarios</option><option>612 Personas Físicas con Actividades Empresariales y Profesionales</option><option>616 Sin obligaciones fiscales</option><option>621 Incorporación Fiscal</option><option>626 Régimen Simplificado de Confianza</option></select><small class="er" id="regimen-e" role="alert"></small></label>'+
+ '<label class="fld" for="uso">Uso del CFDI<select id="uso" name="uso"><option>G03 Gastos en general</option><option>G01 Adquisición de mercancías</option><option>I04 Equipo de cómputo y accesorios</option><option>I01 Construcciones</option><option>S01 Sin efectos fiscales</option></select></label>'+f('cpf','Código postal fiscal',{w:'w2',im:'numeric',pat:'[0-9]{5}',mx:5})+'</div><p class="hint" style="margin:8px 0 0">Si no la solicita, emitimos la factura a público en general.</p></fieldset>'+
+ '<fieldset class="fs"><legend><span>4</span>Forma de pago</legend><p class="hint">El cobro lo procesa Mercado Pago. DICOM no ve ni guarda los datos de su tarjeta.</p><label class="op"><input type="radio" name="fp" value="tarjeta" checked><span><b>Tarjeta de crédito o débito</b><small>Visa, Mastercard y American Express.</small></span></label><label class="op"><input type="radio" name="fp" value="spei"><span><b>Transferencia SPEI</b><small>Recibirá la CLABE al confirmar. El pedido se libera al acreditarse el pago.</small></span></label><label class="op"><input type="radio" name="fp" value="efectivo"><span><b>Efectivo</b><small>Pago en tiendas de conveniencia con una ficha de Mercado Pago.</small></span></label>'+
  '<label class="ck" style="margin-top:16px"><input type="checkbox" id="acepto" required aria-describedby="acepto-e"><span>Leí y acepto el <a href="#/privacidad" target="_blank">aviso de privacidad</a>.</span></label><small class="er" id="acepto-e" role="alert" style="color:#A4261D;font-size:13px"></small></fieldset></form>'+
- '<aside class="side" aria-label="Resumen del pedido"><h2>Tu pedido</h2>'+ks.map(function(k){var p=X.pieza(k),c=cart[k];return '<p class="si"><span>'+c.q+' × '+esc(p.parte)+'</span><span>'+$m(X.r2(p.precio*c.q))+'</span><small>'+esc(X.marcaVis(p.marca))+' · <span'+X.sale(X.entrega(p,c.q))+'>'+esc(X.entrega(p,c.q).t)+'</span></small></p>';}).join('')+
+ '<aside class="side" aria-label="Resumen del pedido"><h2>Su pedido</h2>'+ks.map(function(k){var p=X.pieza(k),c=cart[k];return '<p class="si"><span>'+c.q+' × '+esc(p.parte)+'</span><span>'+$m(X.r2(p.precio*c.q))+'</span><small>'+esc(X.marcaVis(p.marca))+' · <span'+X.sale(X.entrega(p,c.q))+'>'+esc(X.entrega(p,c.q).t)+'</span></small></p>';}).join('')+
  (hay?'<p class="hoy sm"><b data-cuenta></b></p>':'')+
- X.resumen((A?'':'<p class="avs">Todavía no cobramos en línea. Tu pedido llega a ventas por correo; confirmamos la existencia y te mandamos la liga de pago de Mercado Pago.</p>')+
+ X.resumen((A?'':'<p class="avs">Todavía no cobramos en línea. Su pedido llega a ventas por correo; confirmamos la existencia y le mandamos la liga de pago de Mercado Pago.</p>')+
   '<div class="avp" id="pago-av" role="alert"></div>'+
-  (A?'<button type="submit" form="f-pago" class="bt">Pagar con Mercado Pago</button><p class="nt">Te llevamos a Mercado Pago para pagar y regresas aquí con tu confirmación.</p>'
-    :'<button type="submit" form="f-pago" class="bt" value="correo">Enviar pedido a ventas</button><button type="submit" form="f-pago" class="lkb wab" value="wa">Enviar por WhatsApp</button><p class="nt">Se abre tu correo con el pedido listo para enviar a ventas.</p>'))+'</aside></div></section>';
+  (A?'<button type="submit" form="f-pago" class="bt">Pagar con Mercado Pago</button><p class="nt">Le llevamos a Mercado Pago para pagar y regresa aquí con su confirmación.</p>'
+    :'<button type="submit" form="f-pago" class="bt" value="correo">Enviar pedido a ventas</button><button type="submit" form="f-pago" class="lkb wab" value="wa">Enviar por WhatsApp</button><p class="nt">Se abre su correo con el pedido listo para enviar a ventas.</p>'))+'</aside></div></section>';
 };
 
 /* ---------- gracias: regreso de Mercado Pago (aprobado, pendiente, rechazado) o pedido enviado a ventas ---------- */
@@ -143,34 +143,34 @@ X.V.gracias=function(p){
  var a=function(t){return '<a class="bt" href="'+t[0]+'">'+t[1]+'</a>';};
  if(est==='enviado'){
   var txt=grac.txt;
-  h1='Falta un paso: envía tu pedido.';
-  cuerpo=txt?'<p>Abrimos tu correo con el pedido listo para Ventas DICOM. Revísalo y envíalo; si no se abrió, usa uno de estos botones.</p><p class="acc"><a class="bt" id="env-correo" href="'+esc(mailto(txt))+'">Enviar por correo</a><a class="lk" href="'+esc(waUrl(txt))+'" target="_blank" rel="noopener">Enviar por WhatsApp</a></p>'+
-   '<h2 class="ok2">Qué sigue</h2><p>Ventas confirma que haya existencia de cada pieza y te manda la liga de pago de Mercado Pago'+(c?' a <b>'+esc(c)+'</b>':' a tu correo')+', el mismo día hábil. El pedido se aparta al acreditarse el pago.</p><p>Tu carrito sigue guardado en este navegador por si quieres cambiar algo.</p>'
-   :'<p>No encontramos el pedido en esta ventana. Vuelve al carrito para enviarlo de nuevo.</p><p class="acc">'+a(['#/carrito','Ir al carrito'])+'</p>';
+  h1='Falta un paso: envíe su pedido.';
+  cuerpo=txt?'<p>Abrimos su correo con el pedido listo para Ventas DICOM. Revíselo y envíelo; si no se abrió, use uno de estos botones.</p><p class="acc"><a class="bt" id="env-correo" href="'+esc(mailto(txt))+'">Enviar por correo</a><a class="lk" href="'+esc(waUrl(txt))+'" target="_blank" rel="noopener">Enviar por WhatsApp</a></p>'+
+   '<h2 class="ok2">Qué sigue</h2><p>Ventas confirma que haya existencia de cada pieza y le manda la liga de pago de Mercado Pago'+(c?' a <b>'+esc(c)+'</b>':' a su correo')+', el mismo día hábil. El pedido se aparta al acreditarse el pago.</p><p>Su carrito sigue guardado en este navegador por si desea cambiar algo.</p>'
+   :'<p>No encontramos el pedido en esta ventana. Regrese al carrito para enviarlo de nuevo.</p><p class="acc">'+a(['#/carrito','Ir al carrito'])+'</p>';
   if(txt)cuerpo+='<p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
  }else if(est==='aprobado'&&api()&&p.f&&f){
   /* solo con el folio que guardamos al crear el pedido en esta ventana: la dirección sola no prueba el pago */
   X.vaciar();ss('dicom-folio',null);
-  h1='Pago aprobado. Gracias por tu compra.';
-  cuerpo=ped+'<p>Mercado Pago confirmó tu pago. Te enviamos la confirmación'+(c?' a <b>'+esc(c)+'</b>':' a tu correo')+' y, cuando salga el paquete, la guía para rastrearlo.</p><p>Si pagaste antes de las 2 p.m. en día hábil y las piezas están en CDMX, salen hoy.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
+  h1='Pago aprobado. Gracias por su compra.';
+  cuerpo=ped+'<p>Mercado Pago confirmó su pago. Le enviamos la confirmación'+(c?' a <b>'+esc(c)+'</b>':' a su correo')+' y, cuando salga el paquete, la guía para rastrearlo.</p><p>Si pagó antes de las 2 p.m. en día hábil y las piezas están en CDMX, salen hoy.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
  }else if(est==='aprobado'){
-  h1='Gracias. Estamos confirmando tu pago.';
-  cuerpo='<p>Si ya pagaste, te llegará la confirmación por correo en cuanto Mercado Pago acredite el pago, con la guía para rastrear tu paquete cuando salga.</p><p>Si no te llega en un día hábil, escríbenos con tu folio y lo revisamos.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
+  h1='Gracias. Estamos confirmando su pago.';
+  cuerpo='<p>Si ya pagó, le llegará la confirmación por correo en cuanto Mercado Pago acredite el pago, con la guía para rastrear su paquete cuando salga.</p><p>Si no le llega en un día hábil, escríbanos con su folio y lo revisamos.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
  }else if(est==='pendiente'){
-  h1='Tu pago está pendiente.';
-  cuerpo=ped+'<p>Mercado Pago todavía no acredita el pago. Si elegiste transferencia o efectivo, el pedido se libera en cuanto se acredite; te avisamos'+(c?' a <b>'+esc(c)+'</b>':' por correo')+'.</p><p>No hace falta que vuelvas a pedir: tu pedido ya está registrado.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
+  h1='Su pago está pendiente.';
+  cuerpo=ped+'<p>Mercado Pago todavía no acredita el pago. Si eligió transferencia o efectivo, el pedido se libera en cuanto se acredite; le avisamos'+(c?' a <b>'+esc(c)+'</b>':' por correo')+'.</p><p>No hace falta que vuelva a pedir: su pedido ya está registrado.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
  }else if(est==='rechazado'&&!(api()&&f)){
   h1='No pudimos confirmar este pago.';
-  cuerpo='<p>Si intentaste pagar un pedido, escríbenos con tu folio y lo revisamos contigo.</p><p class="acc"><a class="lk" href="mailto:'+X.CORREO+'">'+X.CORREO+'</a>'+acc+'</p>';
+  cuerpo='<p>Si intentó pagar un pedido, escríbanos con su folio y lo revisamos con usted.</p><p class="acc"><a class="lk" href="mailto:'+X.CORREO+'">'+X.CORREO+'</a>'+acc+'</p>';
  }else if(est==='rechazado'){
   h1='No se completó el pago.';
-  cuerpo=ped+'<p>Mercado Pago no aprobó el cobro. No se te cobró nada y tu carrito sigue intacto. Puedes intentar con otra tarjeta o con otra forma de pago.</p><div class="avp" id="grac-av" role="alert"></div><p class="acc">'+
+  cuerpo=ped+'<p>Mercado Pago no aprobó el cobro. No se le cobró nada y su carrito sigue intacto. Puede intentar con otra tarjeta o con otra forma de pago.</p><div class="avp" id="grac-av" role="alert"></div><p class="acc">'+
    '<button type="button" class="bt" data-repagar="'+esc(f)+'">Reintentar el pago</button><a class="lk" href="#/carrito">Revisar el carrito</a>'+acc+'</p>';
  }else{
-  h1='Recibimos tu pedido.';
-  cuerpo=ped+'<p>Te escribimos'+(c?' a <b>'+esc(c)+'</b>':' a tu correo')+' para confirmarlo.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
+  h1='Recibimos su pedido.';
+  cuerpo=ped+'<p>Le escribimos'+(c?' a <b>'+esc(c)+'</b>':' a su correo')+' para confirmarlo.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
  }
- return '<section class="sec pv" aria-labelledby="h-ok"><div class="w g">'+X.migas([['Tu pedido']])+'<div class="ok1 ok-'+(est||'x')+'"><h1 class="h1" id="h-ok" tabindex="-1">'+esc(h1)+'</h1>'+cuerpo+'</div></div></section>';
+ return '<section class="sec pv" aria-labelledby="h-ok"><div class="w g">'+X.migas([['Su pedido']])+'<div class="ok1 ok-'+(est||'x')+'"><h1 class="h1" id="h-ok" tabindex="-1">'+esc(h1)+'</h1>'+cuerpo+'</div></div></section>';
 };
 
 /* ---------- eventos del carrito y del pago ---------- */
@@ -225,26 +225,26 @@ function aPago(folio){
 }
 function mensajeError(e){
  if(e.status===409&&e.datos&&Array.isArray(e.datos.renglones)&&e.datos.renglones.length){
-  return '<p>Mientras llenabas tus datos cambió la existencia de:</p><ul>'+e.datos.renglones.map(function(r){var n=+r.disponible||0,m=r.motivo==='NO_EXISTE'?'ya no está en el catálogo en línea':r.motivo==='SOLO_COTIZAR'?'ahora se cotiza con un asesor':n>0?'solo quedan '+n:'ya no hay existencia';return '<li><b>'+esc((r.marca?X.marcaVis(r.marca)+' ':'')+(r.numero_de_parte||''))+'</b>: '+esc(m)+'</li>';}).join('')+'</ul><p><a href="#/carrito">Ajusta tu carrito</a> y vuelve a intentar.</p>';
+  return '<p>Mientras llenaba sus datos cambió la existencia de:</p><ul>'+e.datos.renglones.map(function(r){var n=+r.disponible||0,m=r.motivo==='NO_EXISTE'?'ya no está en el catálogo en línea':r.motivo==='SOLO_COTIZAR'?'ahora se cotiza con un asesor':n>0?'solo quedan '+n:'ya no hay existencia';return '<li><b>'+esc((r.marca?X.marcaVis(r.marca)+' ':'')+(r.numero_de_parte||''))+'</b>: '+esc(m)+'</li>';}).join('')+'</ul><p><a href="#/carrito">Ajuste su carrito</a> e intente de nuevo.</p>';
  }
- if(!e.status)return '<p>No pudimos conectar con la tienda. Revisa tu conexión e intenta de nuevo.</p>';
- return '<p>'+esc(e.message||'No pudimos preparar tu pago.')+'</p>';
+ if(!e.status)return '<p>No pudimos conectar con la tienda. Revise su conexión e intente de nuevo.</p>';
+ return '<p>'+esc(e.message||'No pudimos preparar su pago.')+'</p>';
 }
 var previo=null,enCurso=false;
 function pagaConServidor(bt){
  var d=pedido(),firma=JSON.stringify(d),av=$('#pago-av'),txt=bt.textContent;
- enCurso=true;bt.disabled=true;bt.setAttribute('aria-busy','true');bt.textContent='Preparando tu pago…';av.innerHTML='';
+ enCurso=true;bt.disabled=true;bt.setAttribute('aria-busy','true');bt.textContent='Preparando su pago…';av.innerHTML='';
  ss('dicom-correo',d.cliente.correo);
  var listo=previo&&previo.firma===firma?Promise.resolve(previo.folio):post('/api/pedidos',d).then(function(r){
   if(!r||!r.folio)throw new Error('El servidor no regresó el folio del pedido.');
   previo={firma:firma,folio:String(r.folio)};ss('dicom-folio',previo.folio);return previo.folio;});
  listo.then(aPago).catch(function(e){
   enCurso=false;bt.disabled=false;bt.removeAttribute('aria-busy');bt.textContent=txt;
-  av.innerHTML='<div>'+mensajeError(e)+'<p>Tus datos y tu carrito siguen aquí.</p><button type="submit" form="f-pago" class="lkb">Reintentar</button></div>';
+  av.innerHTML='<div>'+mensajeError(e)+'<p>Sus datos y su carrito siguen aquí.</p><button type="submit" form="f-pago" class="lkb">Reintentar</button></div>';
  });
 }
 function repagar(b){
- var av=$('#grac-av'),txt=b.textContent;b.disabled=true;b.textContent='Preparando tu pago…';av.innerHTML='';
+ var av=$('#grac-av'),txt=b.textContent;b.disabled=true;b.textContent='Preparando su pago…';av.innerHTML='';
  aPago(b.dataset.repagar).catch(function(e){b.disabled=false;b.textContent=txt;av.innerHTML='<div>'+mensajeError(e)+'</div>';});
 }
 function enviaAVentas(via){
@@ -255,11 +255,11 @@ function enviaAVentas(via){
  if(via!=='wa'){var a=document.createElement('a');a.href=mailto(txt);a.click();}
 }
 
-var MSG={correo:'Escribe un correo válido, por ejemplo nombre@empresa.com.',tel:'Escribe un teléfono de 10 dígitos.',cp:'El código postal tiene 5 dígitos.',cpf:'El código postal tiene 5 dígitos.',rfc:'Revisa el RFC: 12 o 13 caracteres.',estado:'Elige un estado.',regimen:'Elige un régimen fiscal.',acepto:'Acepta el aviso de privacidad para continuar.'};
+var MSG={correo:'Escriba un correo válido, por ejemplo nombre@empresa.com.',tel:'Escriba un teléfono de 10 dígitos.',cp:'El código postal tiene 5 dígitos.',cpf:'El código postal tiene 5 dígitos.',rfc:'Revise el RFC: 12 o 13 caracteres.',estado:'Seleccione un estado.',regimen:'Seleccione un régimen fiscal.',acepto:'Acepte el aviso de privacidad para continuar.'};
 document.addEventListener('submit',function(ev){
  var f=ev.target;if(f.id!=='f-pago')return;ev.preventDefault();
  if(enCurso)return;
- var mal=null;$$('input,select',f).forEach(function(i){var e=$('#'+i.id+'-e');if(!e)return;var ok=i.closest('[hidden]')||i.checkValidity();if(ok&&i.id==='tel'){ok=tel10(i.value).length===10;}i.setAttribute('aria-invalid',!ok);e.textContent=ok?'':(i.validity.valueMissing&&!i.value.trim()&&i.type!=='checkbox'&&i.tagName!=='SELECT'?'Este dato es necesario.':(MSG[i.id]||'Revisa este dato.'));if(!ok&&!mal)mal=i;});
+ var mal=null;$$('input,select',f).forEach(function(i){var e=$('#'+i.id+'-e');if(!e)return;var ok=i.closest('[hidden]')||i.checkValidity();if(ok&&i.id==='tel'){ok=tel10(i.value).length===10;}i.setAttribute('aria-invalid',!ok);e.textContent=ok?'':(i.validity.valueMissing&&!i.value.trim()&&i.type!=='checkbox'&&i.tagName!=='SELECT'?'Este dato es necesario.':(MSG[i.id]||'Revise este dato.'));if(!ok&&!mal)mal=i;});
  if(mal){mal.focus();return;}
  if(api())pagaConServidor($('button.bt[form="f-pago"]'));
  else enviaAVentas(ev.submitter&&ev.submitter.value);

@@ -517,7 +517,7 @@ test('correos: renglon de envio cobrado, gratis o por cotizar', () => {
   }
   assert.match(correoConfirmacionCliente(pedidoBase()).texto, /Envío: gratis/);
   const cotizar = correoConfirmacionCliente(pedidoBase({ envio_por_cotizar: true }));
-  for (const t of [cotizar.texto, cotizar.html]) assert.match(t, /Envío por cotizar: un asesor te confirma el costo/);
+  for (const t of [cotizar.texto, cotizar.html]) assert.match(t, /Envío por cotizar: un asesor le confirma el costo/);
 });
 
 test('correo interno: datos de factura cuando el cliente la pidio', async () => {
