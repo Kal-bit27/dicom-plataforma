@@ -91,7 +91,100 @@ var FV={bolas:{'2rs':'img/var-bolas-2rs.webp','2z':'img/var-bolas-2z.webp',abier
 var FC={};
 var FS=[["img/sch-chumacera-ucf.webp",["chumacera"],"^Chumacera( de brida cuadrada)?$",["FAG","INA","SCHAEFFLER"],"^(UCF|UCFE|UCFX|UKF|RCJ|PCJ|RCJY)\\d"],["img/sch-chumacera-ucfl.webp",["chumacera"],"^Chumacera( de brida ovalada)?$",["FAG","INA","SCHAEFFLER"],"^(UCFL|UCFLE|UKFL|RCJT|PCJT|RCJTY|FLCTE)\\d"],["img/sch-chumacera-uct.webp",["chumacera"],"^Chumacera( tensora)?$",["FAG","INA","SCHAEFFLER"],"^(UCT|UCTE|UKT|PTUE|RTUE)\\d"],["img/sch-chumacera-ucfc.webp",["chumacera"],"^Chumacera( de brida cuadrada corta)?$",["FAG","INA","SCHAEFFLER"],"^(UCFC|UCFCX|UCFCE|UKFC)\\d"],["img/sch-seguidor-kr.webp",["seguidor"],"^Seguidor de leva( con perno)?$",[],"^(KR|KRV|KRE|KRVE|NUKR|NUKRE|PWKR|PWKRE|CF|CFH|CFE|CCF|CCFH|CCFE|MCF|MCFR|MCFD|FCF|CR)\\d"],["img/sch-seguidor-kr.webp",["otros"],"",[],"^(KR|KRV|KRE|KRVE|NUKR|NUKRE|PWKR|PWKRE)\\d"],["img/sch-seguidor-natr.webp",["seguidor"],"^Rodillo seguidor tipo yugo$",[],"^(NATR|NATV|NUTR|STO|RSTO|CYR|MCYR|MCYRR|CCYR|PWTR)\\d"],["img/sch-seguidor-natr.webp",["otros"],"",[],"^(NATR|NATV|NUTR|NART|NURT|PWTR)\\d"],["img/sch-seguidor-lr.webp",["seguidor"],"^Rodillo de apoyo$",[],"^LR\\d"],["img/sch-rotula-ge.webp",["rotula"],"^Rótula( radial)?$",[],"^(GE|GEG|GEZ|GEEM|GEEW)\\d"],["img/sch-rotula-gikr.webp",["rotula"],"^(Terminal de rótula|Rótula)$",[],"^(GIKR|GIR|GIL|GIKL|GIHNRK|GIHRK|GIKPR|PHS|PHSB)\\d"],["img/sch-rotula-gakr.webp",["rotula"],"^(Terminal de rótula|Rótula)$",[],"^(GAKR|GAR|GAL|GAKL|POS|POSB|SA)\\d"],["img/sch-manguito-h.webp",["manguito"],"",[],"^(H|HA|HE|HS)\\d"],["img/sch-manguito-ah.webp",["manguito"],"^Manguito$",[],"^(AH|AHX)\\d"],["img/sch-soporte-snv.webp",["soporte"],"",[],"^(SNV|SNL|SNC|SNG)\\d"],["img/sch-anillo-ir.webp",["accesorio","otros"],"",[],"^IR\\d+X\\d"],["img/sch-buje-egb.webp",["accesorio","buje"],"",[],"^(EGB\\d|KU\\d+SF1)"],["img/sch-tuerca-km.webp",["accesorio"],"",[],"^KML?\\d"],["img/sch-arandela-mb.webp",["accesorio"],"",[],"^MBL?\\d"],["img/sch-sello-g.webp",["accesorio"],"",[],"^G\\d+X\\d+X\\d"],["img/sch-sello-sd.webp",["accesorio"],"",[],"^SD\\d+X\\d+X\\d"],["img/sch-agujas-hk.webp",["accesorio"],"",[],"^HK\\d{4}"],["img/sch-anillo-frm.webp",["accesorio"],"",[],"^FRM\\d"],["img/sch-lineal-kb.webp",["otros"],"",[],"^KB\\d"],["img/sch-lineal-kbo.webp",["otros"],"",[],"^(KBO|KNO)\\d"],["img/sch-inserto-gy.webp",["otros"],"",[],"^(GYE?\\d+KRR|GRAE?\\d+(N?PPB|RRB)|GN\\d+(KRR|KLL)|E\\d+(KRR|KLL)|RAE?\\d+(N?PPB|RRB))"],["img/ml-termoplastica-ucpa-o-sucp.webp",["chumacera","otros","soporte"],"",[],"^S?S?UCPA?P\\d"],["img/ml-termoplastica-brida-2-oval.webp",["chumacera","otros","soporte"],"",[],"^S?S?UCFLP\\d"],["img/ml-termoplastica-brida-4-cuadrada.webp",["chumacera","otros","soporte"],"",[],"^S?S?UCFP\\d"],["img/ml-inoxidable-brida-2-oval-ssucfl.webp",["chumacera","otros","soporte"],"",[],"^SS?UCFL\\d"],["img/ml-inoxidable-brida-4-cuadrada-ssucf.webp",["chumacera","otros","soporte"],"",[],"^SS?UCF\\d"],["img/ml-inoxidable-ssucp.webp",["chumacera","otros","soporte"],"",[],"^SS?UCP\\d"],["img/ml-inoxidable-tensora-ssuct.webp",["chumacera","otros","soporte"],"",[],"^SS?UCT\\d"],["img/ml-pared-brida-2-oval-ucfl.webp",["chumacera","otros","soporte"],"",[],"^(UCFLX?|UKFLX?|SAFL|SBLF|FLCTEY?|GLCTEY?|PCJTY?|PCJTZY?|RCJTY?|RCJTZ)\\d"],["img/ml-pared-brida-redonda-ucfc.webp",["chumacera","otros","soporte"],"",[],"^(UCFCX?|UKFCX?)\\d"],["img/ml-pared-brida-4-cuadrada-ucf.webp",["chumacera","otros","soporte"],"",[],"^(UCFX?|UKFX?)\\d"],["img/ml-tensora-uct.webp",["chumacera","otros","soporte"],"",[],"^(UCTX?|UKTX?)\\d"],["img/ml-piso-ucp.webp",["chumacera","otros","soporte"],"",[],"^(UCPX?|UKPX?)\\d"],["img/ml-soporte-brida-ina-rcj.webp",["chumacera","otros","soporte"],"",[],"^(PCJY?|RCJY?|PCCJ|RCJO|PCJO)\\d"],["img/ml-soporte-ina-rase-pase.webp",["chumacera","otros","soporte"],"",[],"^(PASEY?|RASEY?|PAKY?|RAKY?|TASE|LASE)\\d"],["img/ml-chapa-acero-brida-2-tornillos.webp",["chumacera","otros","soporte"],"",[],"^(SBPFL|SAPFL|BPFL|PFL)\\d"],["img/ml-chapa-acero-brida-redonda-3-tornillos.webp",["chumacera","otros","soporte"],"",[],"^(SBPF|SAPF|BPF|PF)\\d"],["img/ml-buje-lineal-abierto.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(BUJE)?(SM|SW|SME|TK|TW|LM|LME)\\d+\\w*OP$"],["img/ml-buje-lineal-brida-cuadrada.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(BUJE)?(SMK|SWK|LMK|LMEK|KBK)\\d"],["img/ml-buje-lineal-brida-redonda.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(BUJE)?(SMF|SWF|LMF|LMEF|KBF)\\d"],["img/ml-chumacera-lineal-tandem.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(KTSG|KTSO|KTB|KTBO|KTSS|SMAW|SCW)\\d"],["img/ml-chumacera-lineal-abierta.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(SBR|TBR|KGSNO)\\d"],["img/ml-chumacera-lineal-cerrada.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^(SMA|SME?A|SC|SCS|KGSNG|KGSNS)\\d"],["img/ml-buje-lineal-cerrado-sm.webp",[],"",["NB","THK","ISB","JNS"],"^(BUJE)?(SM|SW|SME|TK|TW|LM|LME)\\d"],["img/ml-riel-lineal-perfilado.webp",[],"",["NB"],"^(SGL|SGW)\\d{6}"],["img/ml-carro-lineal.webp",[],"",["NB"],"^((SGL|SGW)\\d+[A-Z]|SEBS\\d)"],["img/ml-carro-lineal.webp",[],"",["THK"],"^(HSR|SHS|SSR|HRW)\\d"],["img/ml-soporte-eje-sk.webp",[],"",["NB","THK","ISB","INA","TRANSLINK","JNS"],"^SK\\d+$"],["img/ml-inserto-excentrico-grae.webp",["otros","inserto","chumacera"],"",[],"^(\\d{3,4}(KRRB?|KLL|NPPB|KPPB)\\d?$|GRAE?\\d+N?PPB?$|RAE?\\d+(N?PPB?)?$|CSA\\d)"],["img/sch-seguidor-kr.webp",["seguidor","otros"],"",["MC GILL","SMITH","JNS"],"^(BCF|HR|VCF|CFS|CFSFU)\\d"],["img/sch-seguidor-natr.webp",["seguidor","otros"],"",["MC GILL","SMITH","JNS"],"^(BCYR|CCYRD?|PCYR|YR|PYR)\\d"],["img/ml-tuerca-km.webp",["accesorio","otros"],"",[],"^(AN|TAN|TN|KM)\\d+$"],["img/ml-fag-extractor-puller49-placa-separador.webp",[],"",["FAG"],"^EXTRACTORGARRAS49"],["img/ml-fag-extractor-puller52-3garras.webp",[],"",["FAG"],"^EXTRACTORGARRAS52"],["img/ml-fag-extractor-puller56-set.webp",[],"",["FAG"],"^EXTRACTORGARRAS56"],["img/ml-fag-extractor-puller62-set.webp",[],"",["FAG"],"^EXTRACTORPULLER62"],["img/ml-fag-extractor-puller-hyd40-60-80-set.webp",[],"",["FAG"],"^EXTRACTORPULLERHYD(40|60|80)$"],["img/ml-fag-extractor-puller-hyd100-250.webp",[],"",["FAG"],"^EXTRACTORPULLERHYD"],["img/ml-fag-extractor-puller-trisection-placas.webp",[],"",["FAG"],"^EXTRACTORPULLERTRISECTION"],["img/ml-pfi.webp",["otros"],"^Rodamiento",["PFI"],"."],["img/ml-falk-lifelign-cubo-brida.webp",[],"",["FALK"],"^MEDIOCOPLE\\d+G"],["img/ml-falk-lifelign-cople-engranes-espaciador.webp",[],"",["FALK"],"^COPLE\\d+G3[25]"],["img/ml-falk-lifelign-g20-cople-completo.webp",[],"",["FALK"],"^COPLE\\d+G"],["img/ml-falk-tipo-t10-cubierta-rejilla-sellos-despiece.webp",[],"",["FALK"],"^(COPLE|CUBIERTA)(\\d+T\\d|\\d+F$)|^JGO(CUB|REJ)"],["img/ml-falk-steelflex-rejilla-grid-1030t.webp",[],"",["FALK"],"^REJILLA"],["img/ml-falk-steelflex-sello-anillo-t10.webp",[],"",["FALK"],"^SELLO"],["img/ml-falk-steelflex-cubo-1080t.webp",[],"",["FALK"],"^MAZA(\\d+T\\d|\\d+F$)"],["img/ml-rexnord-omega-elemento-naranja-1.webp",[],"",["FALK"],"^(COPLE|ELEMENTO)ES?\\d"],["img/ml-agujas-nkia-combinado.webp",[],"",[],"^NKIA\\d"],["img/ml-agujas-nkib-combinado.webp",[],"",[],"^(NKIB|NX|NKX)\\d"],["img/ml-agujas-nk-sin-aro-interior.webp",[],"",["INA","ISB","JNS","NKE"],"^(RNA|PNA|NK|NKS|RNAO)\\d"],["img/ml-agujas-casquillo-hk.webp",[],"",["INA","ISB","JNS","NKE"],"^(SCE|SCH|HK)\\d"],["img/ml-agujas-casquillo-cerrado-bk.webp",[],"",["INA","ISB","JNS","NKE"],"^(BK|BCE|BCH)\\d{3,4}"],["img/ml-axial-agujas-1.webp",[],"",["INA","ISB","JNS","NKE"],"^(AXK|AXW)\\d"],["img/ml-buje-lineal-abierto.webp",[],"",["INA"],"^(KBO|KNO|KXO|KSO|KGBAO?)\\d"],["img/ml-buje-lineal-cerrado-sm.webp",[],"",["INA"],"^(KH|KB|KBS|KBZ|KN|KNZ|KS)\\d"],["img/ml-cilindricos-completo-sl.webp",[],"",["INA","ISB","JNS","NKE"],"^SL\\d{4}"],["img/ml-contacto-angular-una-hilera.webp",[],"",["NSK"],"^\\d{2,3}(TAC|BNR|BER|BAR|BTR)\\d"],["img/ml-husillo-bolas-con-tuerca.webp",[],"",["KORTA"],"."],["img/ml-soporte-husillo-bk-bf.webp",[],"",["ISB","THK","NB","KORTA","TRANSLINK"],"^(BK|BF|FK|FF|EK|EF)\\d{2}$"],["img/ml-inserto-chumacera-uc.webp",["otros","inserto","chumacera"],"",[],"^(UC|CUC|MUC|US|CUS|SB|SER|ER|YAR)\\d{3}"],["img/ml-inserto-excentrico-grae.webp",["otros","inserto","chumacera"],"",[],"^(ES|EX|CES|CEX|SA|YET)\\d{3}"],["img/ml-rodillos-barril.webp",[],"",["FAG"],"^20[23]\\d\\d"],["img/var-conico-sencillo.webp",["otros"],"^Rodamiento",["TIMKEN"],"^(\\d{3,6}[ABCDSX]?$|(JM|JLM|JHM|JW|JP|JL|LM|HM|NP)\\d)"],["img/var-conico-sencillo.webp",["otros"],"^Rodamiento",["FERSA","SNR"],"^(KT|K|KHM|KJM|KJLM|EC)\\d"],["img/ml-pared-brida-2-oval-ucfl.webp",["chumacera","otros","soporte"],"",[],"^UCFLE\\d"],["img/ml-pared-brida-4-cuadrada-ucf.webp",["chumacera","otros","soporte"],"",[],"^UCFE\\d"],["img/ml-soporte-brida-ina-rcj.webp",["chumacera","otros","soporte"],"",[],"^(RMEY?|PMEY?)\\d"]].map(function(r){return {s:r[0],g:r[1],t:r[2]?new RegExp(r[2],"i"):null,m:r[3],p:new RegExp(r[4])};});
 function fotoSch(p){var k=clave(p.parte);for(var i=0;i<FS.length;i++){var r=FS[i];if(r.g.length&&r.g.indexOf(p.grupo)<0)continue;if(r.t&&!r.t.test(p.tipo||''))continue;if(r.m.length&&r.m.indexOf(p.marca)<0)continue;if(r.p.test(k))return {src:r.s,caja:false};}return null;}
-function fotoInfo(p){var a=window.DICOM_AUTO_FOTOS,f=a&&a[clave(p.parte)];return f?{src:f,caja:false}:(fotoBase(p)||fotoSch(p));}
+/* Caja de cada marca (regla de la dueña: la primera foto es la caja de la marca con la pieza enfrente).
+   Donde no hay una foto real "con caja" (data-caja en #fotos), se arma en el navegador: caja atrás y la pieza recortada enfrente. */
+var CJ={FAG:'img/caja-fag.webp',FERSA:'img/caja-fersa.webp',INA:'img/caja-ina.webp',ISB:'img/caja-isb.webp',JNS:'img/caja-jns.webp',LINKBELT:'img/caja-linkbelt.webp',MCGILL:'img/caja-mcgill.webp',NBI:'img/caja-nbi.webp',NB:'img/caja-nb.webp',NKE:'img/caja-nke.webp',NSK:'img/caja-nsk.webp',NTN:'img/caja-ntn.webp',PFI:'img/caja-pfi.webp',SKF:'img/caja-skf.webp',SNR:'img/caja-snr.webp',TIMKEN:'img/caja-timken.webp',TRANSLINK:'img/caja-translink.webp',TRANSLINKINOX:'img/caja-translink-inox.webp',TRANSLINKTERMO:'img/caja-translink-termo.webp'};
+var CANDADO='img/ml-candado-cadena.webp',COMP={};
+function esCandado(p){return (p.grupo==='cadena'&&/^Candado/i.test(p.tipo||''))||/^(\d+\/\d+)?CAND/.test(p.parte||'');}
+/* clave de la caja de la marca de la pieza, o '' */
+function cajaClave(p){
+ var m=clave(p.marca);
+ if(m==='TRANSLINK'){var dt=p.datos.join(' | ');if(/termoplástic/i.test(dt))return 'TRANSLINKTERMO';if(p.datos.indexOf('Acero inoxidable')>=0)return 'TRANSLINKINOX';}
+ return CJ[m]?m:'';
+}
+function cajaDe(p){var k=cajaClave(p);return k?CJ[k]:null;}
+/* la pieza sola, sin caja: foto propia (automotriz), candado, foto del grupo o de su familia */
+function fotoSola(p){
+ var a=window.DICOM_AUTO_FOTOS,f=a&&a[clave(p.parte)];if(f)return {src:f,caja:false,propia:true};
+ if(esCandado(p))return {src:CANDADO,caja:false};
+ var b=fotoBase(p);if(b&&!b.caja)return b;
+ var v=variante(p),i=$('img[data-k="'+p.grupo+'"]:not([data-caja])');
+ if(i&&(!i.dataset.v||i.dataset.v===v))return {src:i.src,caja:false};
+ var s=(FV[p.grupo]?FV[p.grupo][v]:FOTO[p.grupo])||null;
+ return s?{src:s,caja:false}:fotoSch(p);
+}
+/* primera foto: propia; si no, foto real con caja; si no, caja + pieza (cj = clave de la caja por armar); si no, lo que haya */
+function fotoInfo(p){
+ var s=fotoSola(p);if(s&&s.propia)return s;
+ if(!esCandado(p)){var b=fotoBase(p);if(b&&b.caja)return b;}
+ var k=cajaClave(p);
+ if(!s)return k?{src:CJ[k],caja:true}:null;
+ if(!k)return s;
+ var c=COMP[k+'|'+s.src];
+ return c?{src:c,caja:true}:{src:s.src,caja:false,cj:k};
+}
+function carga(src,fn){var i=new Image();i.onload=function(){fn(i);};i.onerror=function(){fn(null);};i.src=src;}
+/* recorta el fondo blanco de la pieza: lo que toca el borde y los huecos grandes (el agujero de un rodamiento) */
+function recorta(im,n){
+ var c=document.createElement('canvas');c.width=c.height=n;var x=c.getContext('2d',{willReadFrequently:true});
+ x.fillStyle='#fff';x.fillRect(0,0,n,n);
+ var r=Math.min(n/im.naturalWidth,n/im.naturalHeight),w=im.naturalWidth*r,h=im.naturalHeight*r;x.drawImage(im,(n-w)/2,(n-h)/2,w,h);
+ var d=x.getImageData(0,0,n,n),a=d.data,N=n*n,est=new Uint8Array(N),pila=new Int32Array(N),i,t,q,k;
+ function blanco(j,u){var o=j*4;return a[o]>=u&&a[o+1]>=u&&a[o+2]>=u;}
+ function llena(ini,u,marca){
+  var cab=0,fin=0,cnt=0;
+  for(k=0;k<ini.length;k++){q=ini[k];if(!est[q]&&blanco(q,u)){est[q]=marca;pila[fin++]=q;}}
+  while(cab<fin){q=pila[cab++];cnt++;var px=q%n;
+   if(px>0&&!est[t=q-1]&&blanco(t,u)){est[t]=marca;pila[fin++]=t;}
+   if(px<n-1&&!est[t=q+1]&&blanco(t,u)){est[t]=marca;pila[fin++]=t;}
+   if(q>=n&&!est[t=q-n]&&blanco(t,u)){est[t]=marca;pila[fin++]=t;}
+   if(q<N-n&&!est[t=q+n]&&blanco(t,u)){est[t]=marca;pila[fin++]=t;}
+  }
+  return {cnt:cnt,fin:fin};
+ }
+ var borde=[];for(i=0;i<n;i++){borde.push(i,N-n+i,i*n,i*n+n-1);}
+ llena(borde,236,1);
+ for(i=0;i<N;i++){
+  if(est[i]||!blanco(i,246))continue;
+  var z=llena([i],246,2);
+  if(z.cnt>N*0.006){for(k=0;k<z.fin;k++)est[pila[k]]=1;}else{for(k=0;k<z.fin;k++)est[pila[k]]=3;}
+ }
+ for(i=0;i<N;i++){
+  if(est[i]===1){a[i*4+3]=0;continue;}
+  var px=i%n,orilla=(px>0&&est[i-1]===1)||(px<n-1&&est[i+1]===1)||(i>=n&&est[i-n]===1)||(i<N-n&&est[i+n]===1);
+  if(orilla)a[i*4+3]=150;
+ }
+ x.putImageData(d,0,0);return c;
+}
+function dibuja(caja,pieza){
+ var n=600,c=document.createElement('canvas');c.width=c.height=n;var x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,n,n);
+ x.drawImage(caja,n*0.02,n*0.02,n*0.68,n*0.68);
+ var m=Math.round(n*0.6),r=recorta(pieza,m);
+ x.shadowColor='rgba(22,21,18,.28)';x.shadowBlur=n*0.03;x.shadowOffsetY=n*0.012;
+ x.drawImage(r,n*0.38,n*0.38);
+ var u='';try{u=c.toDataURL('image/webp',0.84);}catch(e){}
+ if(u.indexOf('data:image/webp')!==0){try{u=c.toDataURL('image/jpeg',0.86);}catch(e){u='';}}
+ return u;
+}
+/* arma la foto con caja de un <img data-cj="CLAVE"> y la pone en su lugar */
+function compone(img){
+ var k=img.getAttribute('data-cj'),src=img.getAttribute('src'),caja=CJ[k];img.removeAttribute('data-cj');
+ if(!caja||!src)return;
+ var key=k+'|'+src;
+ function pon(){if(COMP[key]&&img.getAttribute('src')===src){img.src=COMP[key];img.setAttribute('data-caja','');}}
+ if(COMP[key])return pon();
+ if(COMP[key]===0){(ESP[key]=ESP[key]||[]).push(pon);return;}
+ COMP[key]=0;ESP[key]=[pon];
+ carga(caja,function(bx){carga(src,function(pz){
+  var u='';if(bx&&pz){try{u=dibuja(bx,pz);}catch(e){u='';}}
+  if(u)COMP[key]=u;else delete COMP[key];
+  var l=ESP[key]||[];delete ESP[key];if(u)l.forEach(function(g){g();});
+ });});
+}
+var ESP={};
+function componeTodo(raiz){var l=(raiz||document).querySelectorAll?(raiz||document).querySelectorAll('img[data-cj]'):[];for(var i=0;i<l.length;i++)compone(l[i]);}
+if('MutationObserver' in window){new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var ad=ms[i].addedNodes;for(var j=0;j<ad.length;j++){var nd=ad[j];if(nd.nodeType!==1)continue;if(nd.matches&&nd.matches('img[data-cj]'))compone(nd);else componeTodo(nd);}}}).observe(document.documentElement,{childList:true,subtree:true});}
 function fotoBase(p){
  var v=variante(p),k=p.marca+'/'+p.grupo+'/'+(v||'');
  if(!(k in FC)){
@@ -103,7 +196,7 @@ function fotoBase(p){
  return FC[k];
 }
 function foto(p){var f=fotoInfo(p);return f?f.src:null;}
-function fotoHtml(p,alt){var f=fotoInfo(p);return f?'<img src="'+f.src+'" alt="'+esc(alt||'')+'" decoding="async"'+(f.caja?' data-caja':'')+'>':'<span class="nofoto">Foto en preparación</span>';}
+function fotoHtml(p,alt){var f=fotoInfo(p);return f?'<img src="'+f.src+'" alt="'+esc(alt||'')+'" decoding="async"'+(f.caja?' data-caja':'')+(f.cj?' data-cj="'+f.cj+'"':'')+'>':'<span class="nofoto">Foto en preparación</span>';}
 
 /* entrega: misma regla que el núcleo de la tienda (corte 2 p.m., días hábiles, hora de México) */
 function horaMx(){try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',year:'numeric',month:'numeric',day:'numeric',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());var v=function(t){return p.filter(function(x){return x.type===t;})[0].value;};return {y:+v('year'),mo:+v('month'),da:+v('day'),d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(v('weekday')),h:+v('hour'),m:+v('minute')};}catch(e){var n=new Date();return {y:n.getFullYear(),mo:n.getMonth()+1,da:n.getDate(),d:n.getDay(),h:n.getHours(),m:n.getMinutes()};}}
@@ -447,7 +540,7 @@ window.DICOM={
  get cat(){return CAT;},get datos(){return D;},get marcas(){return MARCAS;},
  pieza:pieza,idDe:idDe,ix:ix,buscar:buscar,porMedida:porMedida,
  $:$,$$:$$,clave:clave,norm:norm,esc:esc,$m:$m,num:num,r2:r2,
- desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,fotoInfo:fotoInfo,entrega:entrega,sale:sale,horaMx:horaMx,corte:corte,feriados:feriados,pintaCuentas:pintaCuentas,cotiza:cotiza,precioCot:precioCot,correoCotiza:correoCotiza,
+ desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,fotoInfo:fotoInfo,fotoSola:fotoSola,cajaDe:cajaDe,esCandado:esCandado,entrega:entrega,sale:sale,horaMx:horaMx,corte:corte,feriados:feriados,pintaCuentas:pintaCuentas,cotiza:cotiza,precioCot:precioCot,correoCotiza:correoCotiza,
  cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,pesada:pesada,
  ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,ENVIO_TXT:ENVIO_TXT,
  tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,alPintar:function(f){PINTA.push(f);},

@@ -118,10 +118,26 @@ function variante(p){
 }
 var PIE1='Foto de referencia del tipo de pieza',PIE2=PIE1;
 function galeria(p,mv){
- var fs=[],f1=X.fotoHtml(p,p.tipo+' '+mv),v=variante(p);
- var fi=X.fotoInfo?X.fotoInfo(p):null,caja=!fi||!!fi.caja;
- if(f1.indexOf('<img')===0&&(caja||!v))fs.push({h:f1,pie:(window.DICOM_AUTO_FOTOS||{})[String(p.parte).toUpperCase().replace(/[^A-Z0-9]/g,'')]?'Foto del producto':PIE1,alt:caja?'Caja de marca':p.tipo});
- if(v)fs.push({h:'<img src="'+v[0]+'" alt="'+esc(p.tipo+' '+v[1]+', foto de referencia')+'" width="720" height="720" decoding="async">',pie:PIE2,alt:p.tipo+' '+v[1]});
+ var fs=[],vistas={},v=variante(p),fi=X.fotoInfo?X.fotoInfo(p):null,sola=X.fotoSola?X.fotoSola(p):null,cj=X.cajaDe?X.cajaDe(p):null;
+ var propia=!!(sola&&sola.propia),lg=X.logo(p.marca);
+ function img(src,alt){return '<img src="'+src+'" alt="'+esc(alt)+'" width="720" height="720" decoding="async">';}
+ function mete(src,h,pie,alt){if(!src||vistas[src])return;vistas[src]=1;fs.push({h:h,pie:pie,alt:alt});}
+ /* 1. la caja de la marca con la pieza enfrente (o la foto propia de la pieza) */
+ if(fi){
+  var conCaja=!!(fi.caja||fi.cj);
+  mete(fi.src+(fi.cj?'|'+fi.cj:''),X.fotoHtml(p,p.tipo+' '+mv),propia?'Foto del producto':conCaja?(sola||fi.src!==cj?'Empaque de '+mv+' con la pieza. Foto de referencia':'Empaque de '+mv):PIE1,conCaja?(sola||fi.src!==cj?'Caja de marca con la pieza':'Caja de '+mv):p.tipo);
+ }
+ /* 2. la pieza sola */
+ if(sola&&!propia&&fi&&(fi.caja||fi.cj))mete(sola.src,img(sola.src,p.tipo+', foto de referencia'),PIE1,p.tipo);
+ /* 3. la variante (tapas, jaula, hileras) */
+ if(v&&!(X.esCandado&&X.esCandado(p)))mete(v[0],img(v[0],p.tipo+' '+v[1]+', foto de referencia'),PIE2,p.tipo+' '+v[1]);
+ if(!fs.length)mete('sin',X.fotoHtml(p,p.tipo+' '+mv),PIE1,p.tipo);
+ /* 4. la caja sola, el logotipo de la marca y el de DICOM, hasta juntar tres */
+ if(cj&&fs.length<3)mete(cj,img(cj,'Caja de '+mv),'Empaque de '+mv,'Caja de '+mv);
+ if(lg&&fs.length<3)mete(lg,'<img class="gal-lg" src="'+lg+'" alt="'+esc('Logotipo de '+mv)+'" decoding="async">','Marca '+mv,'Logotipo de '+mv);
+ if(fs.length<3)mete('img/ml-dicom-autorizados.webp',img('img/ml-dicom-autorizados.webp','DICOM, distribuidores autorizados'),'DICOM, distribuidores autorizados','DICOM');
+ if(fs.length<3)mete('tx:'+mv,'<span class="gal-tx">'+esc(mv)+'</span>','Marca '+mv,'Marca '+mv);
+ var f1=fs.length?fs[0].h:X.fotoHtml(p,p.tipo+' '+mv);
  if(!fs.length)return '<figure class="pf">'+f1+'<figcaption><b>Fig. 1</b><span>'+PIE1+'</span></figcaption></figure>';
  if(fs.length===1)return '<figure class="pf">'+fs[0].h+'<figcaption><b>Fig. 1</b><span>'+fs[0].pie+'</span></figcaption></figure>';
  return '<figure class="pf gal" role="region" aria-roledescription="carrusel" aria-label="Fotos de '+esc(p.parte)+'">'+
