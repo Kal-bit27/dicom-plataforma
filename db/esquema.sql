@@ -9,13 +9,13 @@ create table configuracion (
 -- Valores iniciales editables desde el panel.
 insert into configuracion (clave, valor) values
   ('iva', '0.16'),
-  ('utilidad_por_defecto', '0.20'),            -- PROVISIONAL, por definir
+  ('utilidad_por_defecto', '0.25'),
   ('factor_por_defecto', '1.00'),
   ('sucursal_local', '"CDMX"'),
   ('hora_corte_envio', '14'),
-  ('peso_maximo_envio_gratis_kg', '35'),
-  ('horas_sincronizacion', '[8, 12, 16]'),
-  ('correo_avisos', 'null');                   -- por definir
+  ('peso_maximo_envio_gratis_kg', '30'),
+  ('horas_sincronizacion', '[9, 15, 19]'),
+  ('correo_avisos', '"Ventas_Dicom@distind.com.mx,dist.ind.com@gmail.com,covarrubias@distind.com.mx"');
 
 create table marcas (
   id                  bigint generated always as identity primary key,

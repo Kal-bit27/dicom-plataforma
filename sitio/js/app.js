@@ -1,5 +1,7 @@
 (function(){
 'use strict';
+/* regreso de Mercado Pago: /?f=FOLIO&estado=aprobado -> #/gracias?f=FOLIO&estado=aprobado */
+(function(){try{var q=new URLSearchParams(location.search),f=q.get('f'),e=q.get('estado');if(f&&/^(aprobado|pendiente|rechazado)$/.test(e||''))history.replaceState(null,'',location.pathname+'#/gracias?f='+encodeURIComponent(f)+'&estado='+e);}catch(x){}})();
 /* Núcleo de la tienda: catálogo, búsqueda, listados, carrito y rutas.
    Las vistas de ficha (js/ficha.js) y de compra (js/compra.js) se registran en DICOM.V. */
 var pg=document.querySelector('.pg');
@@ -295,7 +297,7 @@ if(inp){inp.addEventListener('input',pintaSug);inp.addEventListener('focus',pint
 $$('.ej button').forEach(function(b){b.addEventListener('click',function(){var v=b.textContent.split('×').map(function(x){return x.trim();});$$('.mf input').forEach(function(i,k){i.value=v[k];});location.hash='#/buscar?d='+v[0]+'&D='+v[1]+'&B='+v[2];});});
 function pintaPortada(){
  var ped=$('#pedido .pd');if(ped)ped.innerHTML=(D.top||[]).filter(function(i){return CAT[i];}).map(tarjeta).join('');
- var up=$('.fb .up');if(up)up.textContent=D.fecha?'Existencias actualizadas el '+D.fecha+'.':'';
+ var up=$('.fb .up');if(up)up.textContent=D.fecha?'Existencias actualizadas el '+String(D.fecha).replace(/\.$/,'')+'.':'';
 }
 function enReposo(f){(window.requestIdleCallback||function(g){setTimeout(g,200);})(f);}
 

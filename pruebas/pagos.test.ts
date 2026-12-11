@@ -128,9 +128,9 @@ test('preferencia: total con IVA en MXN, folio, notificacion y regreso', async (
   assert.equal(cuerpo.external_reference, 'PRUEBA-0001');
   assert.equal(cuerpo.notification_url, undefined); // se configura en el panel de Mercado Pago
   assert.deepEqual(cuerpo.back_urls, {
-    success: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=aprobado',
-    failure: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=rechazado',
-    pending: 'https://dicom.mx/pedido/PRUEBA-0001?resultado=pendiente',
+    success: 'https://dicom.mx/?f=PRUEBA-0001&estado=aprobado',
+    failure: 'https://dicom.mx/?f=PRUEBA-0001&estado=rechazado',
+    pending: 'https://dicom.mx/?f=PRUEBA-0001&estado=pendiente',
   });
   assert.equal(cuerpo.expires, true);
   assert.equal(cuerpo.expiration_date_to, '2026-12-12T18:00:00.000+00:00'); // 48 h despues

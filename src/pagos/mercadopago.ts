@@ -89,7 +89,9 @@ const VIGENCIA_PREFERENCIA_MS = 48 * 60 * 60 * 1000;
 
 export function cuerpoPreferencia(pedido: Pedido, config: ConfiguracionPagos, ahora: Date = new Date()) {
   const regreso = (resultado: string) =>
-    `${config.urlSitio}/pedido/${encodeURIComponent(pedido.folio)}?resultado=${resultado}`;
+    // Regresa a la portada con datos en la consulta (no en el #): Mercado Pago agrega
+    // sus propios parametros a la URL y la pagina los pasa a la vista #/gracias.
+    `${config.urlSitio}/?f=${encodeURIComponent(pedido.folio)}&estado=${resultado}`;
   return {
     items: articulosDePreferencia(pedido),
     payer: {
