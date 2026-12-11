@@ -187,6 +187,10 @@ body{margin:0}
 .pg .bod>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 70%;display:block}
 .pg .bod .w{position:relative;width:100%}
 .pg .cz{grid-column:1/6;background:#EEEBE4;border-top:1px solid #161512;padding:28px 32px 36px 0;margin-left:-32px;padding-left:32px}
+/* la tarjeta "solo cotizar" (.pc.cz) comparte la clase con la banda .cz: no debe heredar su ancho ni su fondo */
+.pg .pc.cz{grid-column:auto;background:#FFFFFF;border-top:0;margin:0;padding:0}
+.pg .pc.cz p{max-width:none}
+.pg .pc .pr.cz{margin:auto 0 0;padding:14px 0 0;background:none;border-top:0}
 .pg .cz h2{font-size:40px;font-weight:500;line-height:1.1;letter-spacing:-.02em}
 .pg .cz p{margin-top:16px;max-width:30em}
 .pg .cz .acc{margin-top:28px;display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;row-gap:8px}
