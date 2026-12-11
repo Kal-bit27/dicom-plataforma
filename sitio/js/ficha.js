@@ -359,9 +359,11 @@ X.V.p=function(prm){
  X.ficha.ultimo=rel;
  var termo=p.datos.indexOf('Caja termoplástica')>=0,pesada=X.pesada?X.pesada(p):(p.kg>30||p.kg<0);
  var hoy=e.t.indexOf('hoy')>0;
- var av=p.cot?'<div><dt>Entrega</dt><dd>Te confirmamos precio y tiempo de entrega el mismo día hábil.</dd></div>'
-  :'<div><dt>Existencia</dt><dd><b class="'+(p.total>0?'ok':'')+'">'+(p.total>0?p.total+(p.total===1?' pieza':' piezas'):'Sin existencia por ahora')+'</b></dd></div>'+(p.cdmx>0?'<div><dt>En CDMX</dt><dd>'+p.cdmx+' · '+(hoy?'<span data-cuenta>sale hoy si pagas antes de las 2 p.m.</span>':'sale el siguiente día hábil')+'</dd></div>':'')+(otros>0?'<div><dt>Otras sucursales</dt><dd>'+otros+' · entrega en 2 a 3 días hábiles</dd></div>':'');
- var precio=p.cot?'<p class="pr cz">Se cotiza con un asesor</p>':'<p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="pr2">'+$m(X.r2(p.precio*(1+X.IVA)))+' con IVA · precio por pieza</p>';
+ /* cot 1: se cotiza con un asesor; cot 2: hay existencia pero el precio no está en línea (se pide por correo) */
+ var cz1=p.cot&&p.cot!==2;
+ var av=cz1?'<div><dt>Entrega</dt><dd>Te confirmamos precio y tiempo de entrega el mismo día hábil.</dd></div>'
+  :'<div><dt>Existencia</dt><dd><b class="'+(p.total>0?'ok':'')+'">'+(p.total>0?p.total+(p.total===1?' pieza':' piezas'):'Sin existencia por ahora')+'</b></dd></div>'+(p.cdmx>0?'<div><dt>En CDMX</dt><dd>'+p.cdmx+(p.cot?'':' · '+(hoy?'<span data-cuenta>sale hoy si pagas antes de las 2 p.m.</span>':'sale el siguiente día hábil'))+'</dd></div>':'')+(otros>0?'<div><dt>Otras sucursales</dt><dd>'+otros+(p.cot?'':' · entrega en 2 a 3 días hábiles')+'</dd></div>':'');
+ var precio=p.cot?'<p class="pr cz">'+X.precioCot(p)+'</p>':'<p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="pr2">'+$m(X.r2(p.precio*(1+X.IVA)))+' con IVA · precio por pieza</p>';
  var compra=p.cot?'<div class="buy cz">'+X.cotiza(p)+'</div>'
   :e.k!=='ok'?'<div class="buy"><a class="bt" href="'+X.WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+mv+' '+p.parte)+'" target="_blank" rel="noopener">Cotizar por WhatsApp</a></div>'
   :'<div class="buy"><div class="qty"><button type="button" data-q="-1" aria-label="Quitar una pieza">−</button><input type="number" inputmode="numeric" min="1" max="'+X.tope(id)+'" value="1" aria-label="Cantidad" id="pq"><button type="button" data-q="1" aria-label="Agregar una pieza">+</button></div><button type="button" class="bt" data-add="'+id+'" data-qty="#pq">Agregar al carrito</button></div><p class="msg" role="status" id="pmsg"></p>';

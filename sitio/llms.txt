@@ -32,6 +32,10 @@ FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB (Nipp
 
 Para varias piezas, catarinas, poleas, motorreductores o marcas que no aparecen en la tienda, se envía la lista con números de parte o medidas y cantidades por WhatsApp o por correo. DICOM responde con precio más IVA y tiempo de entrega de cada pieza.
 
+En la tienda, "Cotizaciones masivas" (https://www.TU-DOMINIO.com.mx/#/masiva) acepta una clave por renglón, con la cantidad opcional, y arma la cotización al momento: la pieza exacta, su equivalente en otra marca o la más cercana, con existencia, precio más IVA e importe. Se puede imprimir, copiar a Excel, enviar a ventas por correo o pasar al carrito.
+
+Las piezas que muestran "Precio no disponible en línea" sí tienen existencia; su precio se pide por correo a ventas.
+
 ### Envíos y entregas
 
 - Envío a todo México por paquetería desde el almacén de Ciudad de México.

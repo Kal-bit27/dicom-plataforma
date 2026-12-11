@@ -10,13 +10,14 @@
 var pg=document.querySelector('.pg');
 var $=function(s,r){return (r||document).querySelector(s);};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
-var IVA=0.16, WA='https://wa.me/525611294121', CORREO='Ventas_Dicom@distind.com.mx';
+var IVA=0.16, WA='https://wa.me/525611294121', CORREO='Ventas_Dicom@distind.com.mx', VENTAS=CORREO+',dist.ind.com@gmail.com';
 /* envío: gratis desde ENVIO_MINIMO antes de IVA; abajo cuesta ENVIO_COSTO con IVA incluido (el IVA se calcula solo sobre las piezas); con una pieza de más de ENVIO_PESO_MAX kg se cotiza.
    Corte de salida: CORTE horas (hora de Ciudad de México), lunes a viernes. Misma regla que src/nucleo/entrega.ts. */
 var ENVIO_MINIMO=2000, ENVIO_COSTO=199, ENVIO_PESO_MAX=30, CORTE=14;
 
 /* ---------- catálogo v2 ----------
    cat: [parte, marca, tipo, precio sin IVA, existencia CDMX, existencia total, d, D, B, kg, [datos], cot, [otros nombres]]
+   cot: 0 se vende en línea; 1 familia que se cotiza con un asesor; 2 sin precio en línea pero con existencia (se pide la cotización por correo).
    marca y tipo son índices de D.marcas y D.tipos ([grupo, nombre]); datos son índices de D.datos.
    Las posiciones finales vacías se omiten: lo que falte vale 0 o []. */
 var D={}, CAT=[], MARCAS=[], TIPOS=[], TG=[], DATOS=[], IX=null, BYK=null, cargando=false;
@@ -49,7 +50,7 @@ var LIN={SELLADO:'reten'};
 function pieza(id){
  var r=CAT[id];if(!r)return null;var t=TIPOS[r[2]]||['otros','Refacción industrial'];
  return {id:+id,parte:r[0],marca:MARCAS[r[1]]||'',grupo:t[0],tipo:t[1],precio:r[3]||0,cdmx:r[4]||0,total:r[5]||0,d:r[6]||0,D:r[7]||0,B:r[8]||0,kg:r[9]||0,
-  datos:(r[10]||[]).map(function(k){return DATOS[k];}).filter(Boolean),cot:!!r[11],otros:r[12]||[]};
+  datos:(r[10]||[]).map(function(k){return DATOS[k];}).filter(Boolean),cot:r[11]||0,otros:r[12]||[]};
 }
 function desc(p){return [p.tipo].concat(p.datos).join(' · ');}
 
@@ -126,26 +127,37 @@ setInterval(pintaCuentas,30000);
 /* s: sale de CDMX (su texto lo actualiza pintaCuentas si lleva data-sale) */
 function entrega(p,q){
  q=q||1;
- if(p.cot)return {k:'c',t:'Se cotiza con un asesor'};
+ if(p.cot)return {k:'c',t:p.cot===2?'Precio no disponible en línea':'Se cotiza con un asesor'};
  if(p.total<1)return {k:'n',t:'Sin existencia por ahora'};
  if(q>p.total)return {k:'n',t:'Solo hay '+p.total+' en existencia'};
  if(q<=p.cdmx)return {k:'ok',t:'En CDMX · sale '+corte().cuando,s:true};
  return {k:'ok',t:'En otra sucursal · 2 a 3 días'};
 }
 function sale(e){return e&&e.s?' data-sale':'';}
+/* sin precio en línea (cot 2): correo a los dos buzones de ventas con la pieza y un renglón para la cantidad */
+function correoCotiza(p){
+ var m=marcaVis(p.marca);
+ return 'mailto:'+VENTAS+'?subject='+encodeURIComponent('Cotización DICOM: '+p.parte+' '+m)+'&body='+encodeURIComponent(['Hola, quiero cotizar esta pieza:','','Número de parte: '+p.parte,'Marca: '+m,'Cantidad: ',''].join('\r\n'));
+}
+function precioCot(p){return p.cot===2?'Precio no disponible en línea':'Se cotiza con un asesor';}
 function cotiza(p){
+ if(p.cot===2)return '<a class="bt" href="'+esc(correoCotiza(p))+'">Pedir cotización por correo<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'+
+  '<a class="lk wz" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+marcaVis(p.marca)+' '+p.parte)+'" target="_blank" rel="noopener">O por WhatsApp<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>';
  return '<a class="bt" href="mailto:'+CORREO+'?subject='+encodeURIComponent('Cotización '+marcaVis(p.marca)+' '+p.parte)+'">Cotizar esta pieza<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'+
  '<a class="lk wz" href="'+WA+'?text='+encodeURIComponent('Hola, quiero cotizar '+marcaVis(p.marca)+' '+p.parte)+'" target="_blank" rel="noopener">O por WhatsApp<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>';
 }
 
-/* ---------- índice de búsqueda (perezoso, un solo recorrido) ---------- */
+/* ---------- índice de búsqueda (perezoso, un solo recorrido) ----------
+   SK: la clave sin su primer número cuando va entre letras (KWVE 20-G3-V1 -> KWVEG3V1), para encontrar la pieza escrita sin la medida */
+var SINMED=/^([A-Z]+)\d+([A-Z][A-Z0-9]*)$/;
 function ix(){
  if(IX)return IX;
  var n=CAT.length,KEY=new Array(n),TIER=new Uint8Array(n),OT={},c=[0,0,0],i,r;
- for(i=0;i<n;i++){r=CAT[i];KEY[i]=clave(r[0]);TIER[i]=r[4]>0?0:r[5]>0?1:2;c[TIER[i]]++;if(r[12]&&r[12].length)OT[i]=r[12].map(clave);}
+ var SK={},mk;
+ for(i=0;i<n;i++){r=CAT[i];KEY[i]=clave(r[0]);TIER[i]=r[4]>0?0:r[5]>0?1:2;c[TIER[i]]++;if(r[12]&&r[12].length)OT[i]=r[12].map(clave);if((mk=SINMED.exec(KEY[i])))SK[i]=mk[1]+mk[2];}
  /* orden de los listados: con existencia en CDMX, luego en otras sucursales, luego sin existencia */
  var ORD=new Int32Array(n),st=[0,c[0],c[0]+c[1]];for(i=0;i<n;i++)ORD[st[TIER[i]]++]=i;
- IX={KEY:KEY,TIER:TIER,OT:OT,ORD:ORD,MN:MARCAS.map(norm),TN:TIPOS.map(function(t){return norm(t[1]);}),DN:DATOS.map(norm)};
+ IX={KEY:KEY,TIER:TIER,OT:OT,SK:SK,ORD:ORD,MN:MARCAS.map(norm),TN:TIPOS.map(function(t){return norm(t[1]);}),DN:DATOS.map(norm)};
  return IX;
 }
 /* orden de los listados sin búsqueda (catálogo completo, por tipo o por marca): primero los rodamientos y chumaceras con foto
@@ -166,13 +178,14 @@ function idDe(parte,marca){
 }
 function buscar(q){
  var k=clave(q);if(!k)return [];
- var X=ix(),KEY=X.KEY,TIER=X.TIER,OT=X.OT,MN=X.MN,TN=X.TN,DN=X.DN,n=CAT.length,S=131072;
+ var X=ix(),KEY=X.KEY,TIER=X.TIER,OT=X.OT,SK=X.SK,sm=k.length>=6&&/[A-Z]/.test(k)&&/\d/.test(k),MN=X.MN,TN=X.TN,DN=X.DN,n=CAT.length,S=131072;
  var pal=norm(q).split(/\s+/).filter(Boolean),pk=pal.map(clave),np=pal.length;
  var sc=new Float64Array(n),c=0;
  for(var i=0;i<n;i++){
   var key=KEY[i],p=key.indexOf(k),s=-1;
   if(p===0)s=key.length===k.length?0:1;else if(p>0)s=2;
   if(s<0&&OT[i]){for(var o=0;o<OT[i].length;o++){var po=OT[i][o].indexOf(k),so=po===0?(OT[i][o].length===k.length?0:1):po>0?2:-1;if(so>=0&&(s<0||so<s))s=so;}}
+  if(s<0&&sm&&SK[i]&&SK[i].indexOf(k)>=0)s=3;
   if(s<0){
    var r=CAT[i],ok=true;
    for(var w=0;w<np&&ok;w++){
@@ -235,7 +248,7 @@ if(CAT.length)resuelve(leeGuardado());
 function tarjeta(id){
  var p=pieza(id);if(!p)return '';var e=entrega(p,1),h='#/p/'+p.id;
  return '<li class="pc'+(p.cot?' cz':'')+'"><a href="'+h+'" tabindex="-1" aria-hidden="true">'+fotoHtml(p)+'</a><div class="tx"><p class="mk"><i aria-hidden="true" style="background:'+color(p.marca)+'"></i>'+esc(marcaVis(p.marca))+'</p><h3><a href="'+h+'">'+esc(p.parte)+'</a></h3><p class="de">'+esc(desc(p))+'</p>'+
- (p.cot?'<p class="pr cz">Se cotiza con un asesor</p>'+cotiza(p)
+ (p.cot?'<p class="pr cz">'+precioCot(p)+'</p>'+cotiza(p)
   :'<p class="pr">'+$m(p.precio)+'<span>más IVA</span></p><p class="ex '+e.k+'"'+sale(e)+'>'+esc(e.t)+'</p>'+
   (e.k==='ok'?'<button type="button" class="bt" data-add="'+p.id+'">Agregar<span class="vh">&nbsp;'+esc(p.parte)+' al carrito</span></button>':'<a class="bt" href="'+h+'">Ver pieza<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'))+'</div></li>';
 }
@@ -346,7 +359,7 @@ function pinta(v,fn,p){
  ruta.espera=sin;
  vApp.innerHTML=sin?espera():fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');
  pg.classList.toggle('en-pago',v==='pago'&&!sin);pg.classList.toggle('en-carrito',v==='carrito'&&!sin);
- var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
+ var t=sin?'':{buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',masiva:'Cotizaciones masivas',privacidad:'Aviso de privacidad',nada:'Página no encontrada'}[v]||'';
  document.title=(t?t+' · ':'')+'DICOM';
  if(!ruta.keep){window.scrollTo(0,0);var h1=$('h1',vApp);if(h1)h1.focus({preventScroll:true});}
  ruta.keep=false;
@@ -420,11 +433,11 @@ window.DICOM={
  get cat(){return CAT;},get datos(){return D;},get marcas(){return MARCAS;},
  pieza:pieza,idDe:idDe,ix:ix,buscar:buscar,porMedida:porMedida,
  $:$,$$:$$,clave:clave,norm:norm,esc:esc,$m:$m,num:num,r2:r2,
- desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,fotoInfo:fotoInfo,entrega:entrega,sale:sale,horaMx:horaMx,corte:corte,feriados:feriados,pintaCuentas:pintaCuentas,cotiza:cotiza,
+ desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,fotoInfo:fotoInfo,entrega:entrega,sale:sale,horaMx:horaMx,corte:corte,feriados:feriados,pintaCuentas:pintaCuentas,cotiza:cotiza,precioCot:precioCot,correoCotiza:correoCotiza,
  cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,pesada:pesada,
  ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,ENVIO_TXT:ENVIO_TXT,
  tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,alPintar:function(f){PINTA.push(f);},
- WA:WA,IVA:IVA,CORREO:CORREO
+ WA:WA,IVA:IVA,CORREO:CORREO,VENTAS:VENTAS
 };
 
 pintaCuenta();pintaPortada();frescos();
