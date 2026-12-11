@@ -1,0 +1,104 @@
+/* Cotizaciones masivas (#/masiva, js/masiva.js): datos de contacto, lista pegada, tabla de la cotización, totales,
+   botón grande de compra (su efecto viene de css/efectos.css por .bt[data-add]), envío por correo y versión impresa. */
+
+/* datos de contacto (los campos usan .fg y .fld de css/tienda.css, como el pago) */
+.pg .mv-dat{border:0;padding:0;margin:0 0 28px;min-width:0}
+.pg .mv-dat legend{font-size:17px;font-weight:500;padding:0;margin-bottom:12px}
+.pg .mv-opc{font-weight:400;color:#57534B;font-size:14px}
+.pg .mv-f .fld .er{margin-top:0}
+
+/* lista */
+.pg .mv-f{max-width:720px}
+.pg .mv-f>label{display:block;font-size:17px;font-weight:500;margin-bottom:10px;max-width:36em}
+.pg .mv-f textarea{display:block;width:100%;min-height:240px;padding:12px 14px;border:1px solid #8C877D;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums;resize:vertical}
+.pg .mv-f textarea:hover{border-color:#161512}
+.pg .mv-f textarea::placeholder{color:#6E695F}
+.pg .mv-f textarea[aria-invalid="true"]{border-color:#A4261D;box-shadow:inset 0 0 0 1px #A4261D}
+.pg .mv-ayuda{margin-top:8px;font-size:14px;color:#57534B;max-width:44em}
+.pg .mv-f .er{font-size:14px;color:#A4261D;margin-top:6px}
+.pg .mv-f .er:empty{display:none}
+.pg .mv-f .bt{margin-top:16px}
+
+/* cotización */
+.pg .mv-r{grid-column:1/13;min-width:0}
+.pg .mv-r:empty{display:none}
+.pg .mv-cot{margin-top:40px;border-top:1px solid #161512;padding-top:20px}
+.pg .mv-enc h2{font-size:28px;scroll-margin-top:120px}
+.pg .mv-fe{margin-top:4px;font-size:15px;color:#57534B}
+.pg .mv-imp{display:none}
+.pg .mv-av{margin-top:14px;padding:10px 14px;border:1px solid #161512;border-left-width:4px;background:#F7F5F0;font-size:15px}
+.pg .mv-tw{margin-top:20px;max-width:100%;overflow-x:auto}
+.pg .mv-t{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:lining-nums}
+.pg .mv-t th{text-align:left;font-size:13px;font-weight:400;color:#57534B;padding:0 12px 8px 0;vertical-align:bottom}
+.pg .mv-t td{padding:12px 12px 12px 0;border-top:1px solid #CFCAC0;vertical-align:top}
+.pg .mv-t tr:last-child td{border-bottom:1px solid #CFCAC0}
+.pg .mv-t .nr{text-align:right;white-space:nowrap}
+.pg .mv-t th:last-child,.pg .mv-t td:last-child{padding-right:0}
+.pg .mv-t small{display:block;font-size:13px;color:#57534B;white-space:normal}
+.pg .mv-t a{font-weight:500;text-underline-offset:4px;overflow-wrap:anywhere}
+.pg .mv-pide{overflow-wrap:anywhere;max-width:14em}
+.pg .mv-tipo b{font-weight:500}
+.pg .mv-exacta .mv-tipo b{color:#11754D}
+.pg .mv-cercano .mv-tipo b{color:#8A4B08}
+.pg .mv-nada td{color:#57534B}
+.pg .mv-inc{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:44px;font-size:14px;cursor:pointer}
+.pg .mv-inc input{width:18px;height:18px;accent-color:#11754D;flex:none}
+.pg .mv-tot{max-width:440px;margin:16px 0 0 auto}
+.pg .mv-nt{margin-top:12px;font-size:14px;color:#57534B;text-align:right}
+
+/* botón grande "Agregar toda la cotización al carrito": a lo ancho de los totales, con el borde luminoso y el relleno
+   líquido de los botones de compra; en reposo el líquido queda más abajo porque el botón es más alto */
+.pg .mv-cta{max-width:440px;margin:20px 0 0 auto}
+.pg .mv-cta-arr{margin:20px 0 0 auto}
+.pg .mv-cta .bt{width:100%;height:auto;min-height:72px;padding:14px 24px;justify-content:center;text-align:center;white-space:normal;font-size:19px;font-weight:700;line-height:1.25}
+.pg .mv-cta .bt[data-add]:not(:hover):not(:focus-visible)::before{background-position-y:120px,127px}
+.pg .mv-cta .bt[disabled]{background:#57534B;cursor:not-allowed;box-shadow:none}
+.pg .mv-cta .bt[disabled]::before,.pg .mv-cta .bt[disabled]::after{display:none}
+.pg .mv-h{margin-top:8px;font-size:14px;color:#57534B;max-width:48em}
+.pg .mv-cmsg{margin-top:12px;font-size:15px}
+.pg .mv-cmsg:empty{display:none}
+.pg .mv-cmsg p{color:#11754D;font-weight:500}
+.pg .mv-b2{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:0 22px;border:1px solid #161512;background:transparent;color:#161512;font-weight:500;text-decoration:none}
+.pg .mv-b2:hover{background:#161512;color:#FFFFFF}
+
+/* envío por correo y acciones */
+.pg .mv-envio{margin-top:32px;padding:16px 20px;border:1px solid #161512;border-left-width:4px;background:#F7F5F0;max-width:48em;font-size:15px}
+.pg .mv-envio:empty{display:none}
+.pg .mv-envio p+p{margin-top:6px}
+.pg .mv-envio .mv-ok{color:#11754D;font-weight:500}
+.pg .mv-envio .mv-mal{color:#A4261D;font-weight:500}
+.pg .mv-envio b{overflow-wrap:anywhere}
+.pg .mv-acc{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;row-gap:8px;margin-top:20px}
+
+/* celular: cada renglón como tarjeta, con el nombre de la columna a la izquierda */
+@media screen and (max-width:760px){
+.pg .mv-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pg .mv-t,.pg .mv-t tbody,.pg .mv-t tr,.pg .mv-t td{display:block;width:100%}
+.pg .mv-t tr{border-top:1px solid #161512;padding:6px 0 10px}
+.pg .mv-t tr:last-child{border-bottom:1px solid #161512}
+.pg .mv-t td,.pg .mv-t tr:last-child td{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);column-gap:12px;border:0;padding:5px 0}
+.pg .mv-t td::before{content:attr(data-l);font-size:13px;color:#57534B}
+.pg .mv-t td>*{grid-column:2}
+.pg .mv-t .nr{text-align:left;white-space:normal}
+.pg .mv-pide{max-width:none;font-weight:500}
+.pg .mv-tot,.pg .mv-cta{max-width:none}
+.pg .mv-cta-arr{display:none}
+.pg .mv-nt{text-align:left}
+}
+@media (max-width:520px){
+.pg .mv-acc{flex-direction:column;align-items:stretch}
+.pg .mv-acc .lkb{text-align:left}
+.pg .mv-b2{display:flex;justify-content:center}
+}
+
+/* impresión: solo la cotización, con los datos de DICOM */
+@media print{
+.skip,.pg.en-masiva>:not(main),.pg.en-masiva main>:not(#v-app),.pg.en-masiva .bc,.pg.en-masiva .mv-noimp,.pg.en-masiva .mv-inc{display:none!important}
+.pg.en-masiva .mv-cot{margin-top:0;border-top:0;padding-top:0}
+.pg.en-masiva .mv-imp{display:block;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #161512;font-size:12px}
+.pg.en-masiva .mv-dic{font-size:16px;font-weight:700}
+.pg.en-masiva .mv-t{font-size:11px}
+.pg.en-masiva .mv-t small{font-size:10px}
+.pg.en-masiva .mv-t a{text-decoration:none;color:#161512}
+.pg.en-masiva .mv-t tr{break-inside:avoid}
+}

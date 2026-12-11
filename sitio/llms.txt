@@ -1,0 +1,64 @@
+# DICOM · Distribuciones Industriales COM
+
+> DICOM es una distribuidora de baleros (rodamientos), chumaceras, retenes, cadenas, bandas y transmisión industrial en Ciudad de México, desde 1998. Vende en línea con envío a todo México y factura CFDI 4.0. En México, "balero" y "rodamiento" son la misma pieza.
+
+Base URL: https://www.TU-DOMINIO.com.mx/
+
+### Qué vende
+
+- Baleros y rodamientos: rígidos de bolas, de rodillos cónicos (cono y taza), cilíndricos, esféricos, oscilantes de bolas, de contacto angular, de agujas y axiales.
+- Chumaceras y unidades: de piso, de brida y tensoras; insertos y soportes partidos.
+- Transmisión de potencia: bandas, cadenas de rodillos, catarinas, poleas, bujes y coples.
+- Sellado: retenes para flecha en nitrilo y Viton.
+- Movimiento lineal: guías, carros y bujes lineales.
+- Reductores y motorreductores SEW-Eurodrive.
+- Hidráulica y neumática: cilindros y componentes por número de parte.
+- Calentadores de inducción y herramientas de montaje para rodamientos.
+
+Las piezas se surten nuevas, en el empaque original del fabricante.
+
+### Somos distribuidor autorizado de estas marcas
+
+FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB (Nippon Bearing), NBI, Optibelt, McGill, Martin y SEW-Eurodrive, y también NSK, Koyo, Torrington, Fafnir y Falk.
+
+### Cómo comprar
+
+- En la tienda en línea se busca por número de parte (por ejemplo 6205-2RS, UCP205 o 30207) o por medida: diámetro interior, diámetro exterior y ancho, en milímetros.
+- Los precios se muestran más IVA.
+- El pago se hace con Mercado Pago: tarjeta de crédito o débito, transferencia SPEI o efectivo. DICOM no ve ni guarda los datos de la tarjeta.
+- Cada pedido lleva factura CFDI 4.0; el PDF y el XML llegan por correo.
+
+### Cómo cotizar
+
+Para varias piezas, catarinas, poleas, motorreductores o marcas que no aparecen en la tienda, se envía la lista con números de parte o medidas y cantidades por WhatsApp o por correo. DICOM responde con precio más IVA y tiempo de entrega de cada pieza.
+
+En la tienda, "Cotizaciones masivas" (https://www.TU-DOMINIO.com.mx/#/masiva) acepta una clave por renglón, con la cantidad opcional, y arma la cotización al momento: la pieza exacta, su equivalente en otra marca o la más cercana, con existencia, precio más IVA e importe. Se puede imprimir, copiar a Excel, enviar a ventas por correo o pasar al carrito.
+
+Las piezas que muestran "Precio no disponible en línea" sí tienen existencia; su precio se pide por correo a ventas.
+
+### Envíos y entregas
+
+- Envío a todo México por paquetería desde el almacén de Ciudad de México.
+- Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte.
+- Los pedidos pagados antes de las 2 p.m. en día hábil salen el mismo día si la pieza está en existencia en el almacén de CDMX. Si está en otra sucursal, la entrega tarda más.
+
+### Contacto
+
+- WhatsApp: 56 1129 4121 (+52 56 1129 4121)
+- Teléfono: 55 7129 3275 (+52 55 7129 3275)
+- Correo de ventas: Ventas_Dicom@distind.com.mx
+- Horario: lunes a viernes de 8:00 a 18:00 h; sábados de 8:00 a 13:00 h, hora del centro de México.
+- Domicilio: Cañito 25, Col. San Diego, Coyoacán, Ciudad de México.
+
+## Páginas
+
+- [Tienda en línea](https://www.TU-DOMINIO.com.mx/): Portada con tipos de pieza, líneas de producto, marcas, entrega y factura, contacto y preguntas frecuentes.
+- [Preguntas frecuentes](https://www.TU-DOMINIO.com.mx/#preguntas): Qué es un balero y cómo leer su número, envíos, costos de envío, factura, pago y cómo cotizar.
+- [Buscar por número de parte](https://www.TU-DOMINIO.com.mx/#/buscar?q=6205-2RS): Cambie el valor de q por el número de parte que busque.
+- [Buscar por medida](https://www.TU-DOMINIO.com.mx/#medida): Diámetro interior, diámetro exterior y ancho en milímetros.
+- [Refacciones automotrices](https://www.TU-DOMINIO.com.mx/#/automotriz?q=Aveo%202012): Kits de distribución, embragues LuK, mazas y rodamientos de rueda y frenos; busque por marca, modelo y año del vehículo o por número de parte.
+
+## Contacto
+
+- [WhatsApp de ventas](https://wa.me/525611294121): Cotizaciones, existencias y seguimiento de pedidos.
+- [Correo de ventas](mailto:Ventas_Dicom@distind.com.mx): Cotizaciones, facturas y seguimiento de pedidos.

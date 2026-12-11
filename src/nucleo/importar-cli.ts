@@ -30,7 +30,7 @@ console.log(JSON.stringify({
   conDatosEnFicha: cuenta((p) => p.datos.length > 0),
 }, null, 2));
 
-console.log(`\nEjemplos con utilidad provisional de ${UTILIDAD_POR_DEFECTO * 100}%:`);
+console.log(`\nEjemplos con utilidad de ${UTILIDAD_POR_DEFECTO * 100}%:`);
 for (const [parte, marca] of [['62052RSR', 'FAG'], ['62052RS', 'TRANSLINK'], ['62052RSH', 'SKF'], ['62052RS', 'ISB']]) {
   const p = r.productos.find((x) => x.numeroDeParte === parte && x.marca === marca);
   if (!p) continue;

@@ -1,0 +1,102 @@
+# Actualiza el catalogo del sitio con el archivo de existencias de DIBSA y el
+# de ISB (inventario propio: la existencia de ISB sale de su archivo).
+name: Actualizar catalogo DIBSA
+
+on:
+  schedule:
+    # Horas en UTC. Mexico centro es UTC-6 todo el año.
+    - cron: '0 15 * * 1-5'  # 9:00 de lunes a viernes
+    - cron: '0 21 * * 1-5'  # 15:00 de lunes a viernes
+    - cron: '0 1 * * 2-6'   # 19:00 de lunes a viernes (01:00 UTC del dia siguiente)
+    - cron: '0 15 * * 6'    # 9:00 del sabado
+    - cron: '0 19 * * 6'    # 13:00 del sabado
+  workflow_dispatch: {}      # tambien se puede correr a mano
+
+# Sin permisos por defecto; el trabajo pide solo los que necesita.
+permissions: {}
+
+# Una sola actualizacion a la vez: si se lanza otra (a mano o por horario)
+# mientras una corre, espera a que termine; la que corre no se cancela.
+concurrency:
+  group: actualizar-catalogo-dibsa
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Necesario para que el trabajo pueda guardar datos.json en el repositorio.
+    permissions:
+      contents: write
+    steps:
+      # Las acciones van fijas por commit (SHA) y no por etiqueta: una etiqueta
+      # se puede mover a otro codigo. Para actualizar: git ls-remote de la accion.
+      # 1. Bajar el codigo del repositorio.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # 2. Instalar Node 22 (corre TypeScript directo, sin dependencias).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # 3. Descargar el archivo de DIBSA a un temporal. Si falla, el trabajo se detiene.
+      - name: Descargar stock.csv
+        run: |
+          curl --fail --retry 3 --silent --show-error \
+            --proto '=https' --tlsv1.2 --max-filesize 52428800 --max-time 120 \
+            -o "$RUNNER_TEMP/stock.csv" \
+            https://dibsamexico.com/wp-content/stock.csv
+
+      # 4. Descargar el archivo de existencias de ISB. Si falla, el trabajo se detiene.
+      - name: Descargar stock-i.csv (ISB)
+        run: |
+          curl --fail --retry 3 --silent --show-error \
+            --proto '=https' --tlsv1.2 --max-filesize 52428800 --max-time 120 \
+            -o "$RUNNER_TEMP/stock-isb.csv" \
+            https://italiarodamientos.com/wp-content/stock-i.csv
+
+      # 5. Revisar que los archivos sean validos antes de usarlos: el de DIBSA pesa
+      #    mas de 1 MB, el de ISB mas de 100 KB, y la primera linea de ambos trae
+      #    ID_PRODUCTO. Si no, el trabajo falla y datos.json no cambia.
+      - name: Validar archivos
+        run: |
+          validar() {
+            tamano=$(stat -c %s "$1")
+            if [ "$tamano" -le "$2" ]; then
+              echo "$1 pesa solo $tamano bytes; se esperaba mas de $2." >&2
+              exit 1
+            fi
+            if ! head -n 1 "$1" | grep -q 'ID_PRODUCTO'; then
+              echo "La primera linea de $1 no contiene ID_PRODUCTO." >&2
+              exit 1
+            fi
+          }
+          validar "$RUNNER_TEMP/stock.csv" 1048576
+          validar "$RUNNER_TEMP/stock-isb.csv" 102400
+
+      # 6. Generar el catalogo del sitio a partir de los dos archivos. El exportador
+      #    falla sin tocar datos.json si al archivo de DIBSA le faltan columnas
+      #    (ID_PRODUCTO, MARCA, PRECIO_UNITARIO, sucursales), si salen menos de
+      #    10,000 piezas o menos del 70 % de las que habia, si mas del 0.5 % de
+      #    los renglones traen datos no validos (precio menor a $1, existencia
+      #    mayor a 100,000) o si mas del 2 % de las piezas bajan a menos de la
+      #    mitad de su precio. Si falla, el trabajo se marca en rojo, GitHub
+      #    avisa por correo y el paso 7 no corre: el sitio sigue con el catalogo
+      #    anterior. Ver docs/seguridad.md.
+      - name: Generar sitio/datos.json
+        run: node src/catalogo/exportar-cli.ts "$RUNNER_TEMP/stock.csv" sitio/datos.json --isb "$RUNNER_TEMP/stock-isb.csv"
+
+      # 7. Guardar y subir datos.json solo si cambio (y solo si todo lo anterior
+      #    salio bien).
+      - name: Guardar cambios
+        if: success()
+        run: |
+          if git diff --quiet -- sitio/datos.json; then
+            echo "Sin cambios en el catalogo."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sitio/datos.json
+          git commit -m "Actualizar catalogo desde DIBSA e ISB"
+          git push

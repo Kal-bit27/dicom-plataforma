@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "pruebas": "node --test pruebas/*.test.ts",
-    "importar": "node src/nucleo/importar-cli.ts"
+    "importar": "node src/nucleo/importar-cli.ts",
+    "catalogo": "node src/catalogo/exportar-cli.ts",
+    "pagos:prueba": "node --env-file-if-exists=.env src/pagos/servidor-prueba.ts"
   }
 }
