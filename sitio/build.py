@@ -27,7 +27,7 @@ def imagenes(texto):
     return re.sub(r'''(?<![\w/.-])img/[\w./-]+\.(?:webp|png|jpe?g|svg|gif)''', lambda m: uri(m.group(0)), texto)
 
 html = lee('index.html')
-html = re.sub(r'<link rel="stylesheet" href="(css/[^"]+)">', lambda m: '<style>\n' + imagenes(lee(m.group(1))) + '</style>', html)
+html = re.sub(r'<link rel="stylesheet" href="(css/[^"]+)">', lambda m: '<style>\n' + imagenes(lee(m.group(1)).replace('../img/', 'img/')) + '</style>', html)
 def script(m):
     return '<script>\n' + imagenes(lee(m.group(1))).replace('</script', '<\\/script') + '</script>'
 html = re.sub(r'<script src="(js/[^"]+)"></script>', script, html)

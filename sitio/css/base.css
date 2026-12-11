@@ -56,7 +56,7 @@ body{margin:0}
 .pg .cyv .arm{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pg .cyl{display:none;position:absolute;inset:0}
 .pg .cyl .l{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pg .cyl .spr{background:url('img/3b8a0972.webp') 0 0/1200% 100% no-repeat}
+.pg .cyl .spr{background:url('../img/3b8a0972.webp') 0 0/1200% 100% no-repeat}
 .pg .cyl .pt{position:absolute;display:flex;align-items:center;gap:10px;font-size:14px;line-height:1.3;color:#B8B3A8;opacity:0;white-space:nowrap;transform:translateY(-50%)}
 .pg .cyl .pt::before{content:"";width:40px;border-top:1px solid #8C877D}
 .pg .cyl .pt.e{flex-direction:row-reverse;transform:translate(-100%,-50%)}

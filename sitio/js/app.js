@@ -211,7 +211,7 @@ function ruta(){
  ruta.keep=false;
 }
 function repinta(){ruta.keep=true;ruta();}
-function muestraInicio(){pg.classList.remove('en-pago');vApp.hidden=true;vApp.innerHTML='';vInicio.hidden=false;pg.classList.remove('interior');document.title='DICOM · Rodamientos y transmisión industrial';}
+function muestraInicio(){pg.classList.remove('en-pago');vApp.hidden=true;vApp.innerHTML='';vInicio.hidden=false;pg.classList.remove('interior');document.title='Baleros, rodamientos y chumaceras en CDMX | DICOM';}
 window.addEventListener('hashchange',ruta);
 var mm=$('#menu-movil'),mb=$('button[aria-controls="menu-movil"]');if(mm&&mb)mm.addEventListener('click',function(e){if(e.target.closest('a')){mm.style.display='none';mb.setAttribute('aria-expanded','false');}});
 
