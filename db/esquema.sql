@@ -158,7 +158,7 @@ create table pedidos (
   telefono         text,
   direccion_envio  jsonb not null,
   estado           text not null default 'PENDIENTE_DE_PAGO'
-                   check (estado in ('PENDIENTE_DE_PAGO', 'PAGADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO')),
+                   check (estado in ('PENDIENTE_DE_PAGO', 'PAGADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO', 'REEMBOLSADO', 'CONTRACARGO')),
   subtotal         numeric(12,2) not null,              -- piezas, sin IVA
   envio            numeric(12,2) not null default 0,    -- cobrado al cliente, sin IVA: 171.55 = $199 con IVA (0 = gratis o por cotizar)
   envio_por_cotizar boolean not null default false,     -- pieza de mas de 30 kg: un asesor confirma el envio
