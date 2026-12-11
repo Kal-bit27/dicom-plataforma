@@ -80,7 +80,7 @@ export function revisarLimite(limitador: LimitadorPorIp, clave: string): Respons
   const r = limitador.intentar(clave);
   if (r.permitido) return null;
   return Response.json(
-    { error: 'Demasiadas solicitudes. Espera unos minutos e intenta de nuevo.' },
+    { error: 'Demasiadas solicitudes. Espere unos minutos e intente de nuevo.' },
     { status: 429, headers: { 'Retry-After': String(r.reintentarEnSeg) } },
   );
 }

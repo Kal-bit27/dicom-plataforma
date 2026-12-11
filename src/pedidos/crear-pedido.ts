@@ -227,7 +227,7 @@ async function crearPedido(request: Request, deps: DependenciasCrearPedido): Pro
     pesos.push(p.pesoKg);
   }
   if (noDisponibles.length > 0) {
-    return error(409, 'Algunas piezas ya no están disponibles en la cantidad que pediste. Revisa tu carrito.', {
+    return error(409, 'Algunas piezas ya no están disponibles en la cantidad solicitada. Revise su carrito.', {
       renglones: noDisponibles,
     });
   }
