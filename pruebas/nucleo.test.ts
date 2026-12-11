@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { avisoDeEntrega, avisoDeEnvio, envioDelPedido, tiempoParaCorte } from '../src/nucleo/entrega.ts';
-import { categoriaDe, claveDeBusqueda, importarDibsa, leerCsv, tocaSincronizar } from '../src/nucleo/importar-dibsa.ts';
+import { UTILIDAD_ES_PROVISIONAL, UTILIDAD_POR_DEFECTO } from '../src/nucleo/configuracion.ts';
+import {
+  aplicarExistenciaIsb, categoriaDe, claveDeBusqueda, importarDibsa, leerCsv, tocaSincronizar,
+} from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio, factorDeMarca, utilidadDePedido } from '../src/nucleo/precios.ts';
 
 // Mexico centro es UTC-6 todo el año.
@@ -34,6 +37,14 @@ test('precio de venta: costo + utilidad + envio, mas IVA', () => {
   assert.equal(d.iva, 21.6);
   assert.equal(d.precioConIva, 156.6);
   assert.equal(d.utilidadPesos, 25);
+});
+
+test('utilidad por defecto: 25 % sobre el costo (definida por la duena)', () => {
+  assert.equal(UTILIDAD_POR_DEFECTO, 0.25);
+  assert.equal(UTILIDAD_ES_PROVISIONAL, false);
+  const d = calcularPrecio({ precioDibsa: 108.40, marca: 'FAG' });
+  assert.equal(d.costo, 83.41);
+  assert.equal(d.precioVenta, 104.26);
 });
 
 test('no se permite vender bajo costo', () => {
@@ -160,12 +171,78 @@ test('importacion de DIBSA', () => {
   assert.equal(r.productos.find((p) => p.marca === 'ISB')!.existenciaDesdeInventarioPropio, true);
 });
 
-test('horario de actualizacion: lunes a viernes 9, 15 y 19 h', () => {
+test('horario de actualizacion: lunes a viernes 9, 15 y 19 h; sabado 9 y 13 h', () => {
   assert.equal(tocaSincronizar(mx('2026-11-13T09:05:00')), true);
   assert.equal(tocaSincronizar(mx('2026-11-13T15:00:00')), true);
   assert.equal(tocaSincronizar(mx('2026-11-13T19:30:00')), true);
   assert.equal(tocaSincronizar(mx('2026-11-13T08:00:00')), false);
   assert.equal(tocaSincronizar(mx('2026-11-13T12:00:00')), false);
+  assert.equal(tocaSincronizar(mx('2026-11-13T13:00:00')), false); // 13 h solo el sabado
   assert.equal(tocaSincronizar(mx('2026-11-13T16:00:00')), false);
-  assert.equal(tocaSincronizar(mx('2026-11-14T09:00:00')), false); // sabado
+  assert.equal(tocaSincronizar(mx('2026-11-14T09:00:00')), true);  // sabado
+  assert.equal(tocaSincronizar(mx('2026-11-14T13:10:00')), true);  // sabado
+  assert.equal(tocaSincronizar(mx('2026-11-14T15:00:00')), false); // sabado, despues de la 1
+  assert.equal(tocaSincronizar(mx('2026-11-14T19:00:00')), false);
+  assert.equal(tocaSincronizar(mx('2026-11-15T09:00:00')), false); // domingo
+});
+
+const CSV_ISB = `\ufeff"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","EXISTENCIA"
+"UCP205","ISB","CHUMACERA PISO","      11.57 USD","      72.00"
+"UCP205-16","ISB","CHUMACERA PISO","      11.57 USD","     433.00"
+"6205-2RS","ISB","RODAMIENTO","       1.00 USD","      15.00"
+"26X38X8TCFPM","ISB","VITON DOBLE LABIO","       2.33 USD","      30.00"
+"NA49/22","ISB","AGUJAS","       9.00 USD","      20.00"
+"NA4922","ISB","AGUJAS","       9.00 USD","      14.00"
+"6206","ISB","RODAMIENTO","       1.00 USD","        .00"
+"6207","OTP","RODAMIENTO","       1.00 USD","      99.00"
+"9999","ISB","SOLO EN ISB","       1.00 USD","       5.00"
+"9998","ISB","SOLO EN ISB","       1.00 USD","        .00"
+`;
+const CSV_DIBSA_ISB = `"ID_PRODUCTO","MARCA","DESCRIPCION","PRECIO_UNITARIO","PU","CDMX","QUERETARO","SLP","PUEBLA","LEON","MONTERREY","TOLUCA","GUADALAJARA","TORREON","SALTILLO","VERACRUZ"
+"UCP205","ISB","CHUMACERA ISB",220.91,"",0,0,0,0,0,0,0,0,0,3,0
+"UCP205-16","ISB","CHUMACERA ISB",220.91,"",0,0,0,1,0,0,0,0,0,0,0
+"UCP205-16-J7","ISB","CHUMACERA ISB",220.91,"",0,0,0,0,0,0,0,0,0,0,0
+"62052RS","ISB","RODAMIENTO ISB",47.88,"",339,0,0,0,0,2,34,0,0,1,309
+"026X38X8TCFPM","ISB","RETEN VITON ISB",62.65,"",0,0,0,0,0,0,0,0,0,0,0
+"NA49-22","ISB","RODAMIENTO ISB",100,"",0,0,0,0,0,0,0,0,0,0,0
+"6206","ISB","RODAMIENTO ISB",50,"",8,0,0,0,0,0,0,0,0,0,0
+"6207","ISB","RODAMIENTO ISB",50,"",8,0,0,0,0,0,0,0,0,0,0
+"6208","ISB","RODAMIENTO ISB",50,"",8,0,0,0,0,0,0,0,0,0,0
+"UCP205","NTN","CHUMACERA NTN",265.01,"",9,0,0,0,0,1,0,0,0,0,0
+`;
+
+test('existencia de ISB: sale de su archivo, toda en CDMX; el precio sigue siendo de DIBSA', () => {
+  const { productos } = importarDibsa(CSV_DIBSA_ISB);
+  const copia = JSON.stringify(productos);
+  const r = aplicarExistenciaIsb(productos, CSV_ISB);
+  assert.equal(JSON.stringify(productos), copia, 'no modifica la entrada');
+  const p = (np: string, marca = 'ISB') => r.productos.find((x) => x.numeroDeParte === np && x.marca === marca)!;
+  const existencia = (np: string, marca?: string) => [p(np, marca).existenciaLocal, p(np, marca).existenciaTotal];
+
+  assert.deepEqual(existencia('UCP205'), [72, 72]);           // exacto; ignora Saltillo de DIBSA
+  assert.equal(p('UCP205').existencias.CDMX, 72);
+  assert.equal(p('UCP205').existencias.SALTILLO, 0);
+  assert.equal(p('UCP205').precioDibsa, 220.91);
+  assert.deepEqual(existencia('UCP205-16'), [433, 433]);      // otros nombres (J7) unidos
+  assert.deepEqual(existencia('62052RS'), [15, 15]);          // por clave: 6205-2RS
+  assert.deepEqual(existencia('026X38X8TCFPM'), [30, 30]);    // sin el cero a la izquierda
+  assert.deepEqual(existencia('NA49-22'), [14, 14]);          // la clave junta dos piezas: la menor
+  assert.deepEqual(existencia('6206'), [0, 0]);               // en el archivo con .00
+  assert.deepEqual(existencia('6207'), [0, 0]);               // solo esta como OTP: no cuenta
+  assert.deepEqual(existencia('6208'), [0, 0]);               // no esta en el archivo
+  assert.deepEqual(existencia('UCP205', 'NTN'), [9, 10]);     // otras marcas no cambian
+  assert.ok(r.productos.filter((x) => x.marca === 'ISB').every((x) => x.existenciaDesdeInventarioPropio));
+
+  assert.equal(r.numerosIsb, 9);
+  assert.equal(r.conExistenciaDelArchivo, 6);
+  assert.equal(r.sinRenglonIsb, 2);
+  assert.equal(r.soloEnIsb, 2);
+  assert.equal(r.soloEnIsbConExistencia, 1);
+});
+
+test('existencia de ISB: un archivo sin columnas o sin marca ISB se rechaza', () => {
+  const { productos } = importarDibsa(CSV_DIBSA_ISB);
+  assert.throws(() => aplicarExistenciaIsb(productos, '"ID_PRODUCTO","MARCA"\n"6205","ISB"\n'));
+  assert.throws(() => aplicarExistenciaIsb(productos, '"ID_PRODUCTO","MARCA","EXISTENCIA"\n"6205","OTP","      3.00"\n'));
+  assert.throws(() => aplicarExistenciaIsb(productos, ''));
 });

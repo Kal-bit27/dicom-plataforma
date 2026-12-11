@@ -22,12 +22,15 @@ export const FACTORES_POR_MARCA: Record<string, number> = {
   MARTIN: 1.1,
 };
 
-// PROVISIONAL: la utilidad aun no la define la persona. Editable desde el panel.
-export const UTILIDAD_POR_DEFECTO = 0.2;
-export const UTILIDAD_ES_PROVISIONAL = true;
+// Utilidad sobre el costo, definida por la duena (25 %). Editable desde el panel.
+export const UTILIDAD_POR_DEFECTO = 0.25;
+export const UTILIDAD_ES_PROVISIONAL = false;
 
-// Marcas cuya existencia sale del inventario propio de DICOM y no de DIBSA.
+// Marcas cuya existencia sale del inventario propio de DICOM (en CDMX) y no de
+// DIBSA. El precio sigue saliendo de DIBSA.
 export const MARCAS_INVENTARIO_PROPIO = new Set(['ISB']);
+// Archivo de existencias de ISB (su precio viene en USD y no se usa).
+export const URL_ARCHIVO_ISB = 'https://italiarodamientos.com/wp-content/stock-i.csv';
 
 // Marcas que no se venden directo: se muestran con "Consultar tiempo de entrega".
 export const MARCAS_SOLO_CONSULTA = new Set(['MARTIN']);
@@ -50,9 +53,10 @@ export const PESO_MAXIMO_ENVIO_GRATIS_KG = 30;
 // PROVISIONAL: falta confirmar con la duena el costo de envio.
 export const COSTO_ENVIO = 199; // MXN
 
-// Actualizacion desde DIBSA: lunes a viernes a las 9:00, 15:00 y 19:00
-// (hora del centro de Mexico).
+// Actualizacion desde DIBSA: lunes a viernes a las 9:00, 15:00 y 19:00, y el
+// sabado a las 9:00 y 13:00 (hora del centro de Mexico).
 export const HORAS_SINCRONIZACION = [9, 15, 19];
+export const HORAS_SINCRONIZACION_SABADO = [9, 13];
 export const URL_ARCHIVO_DIBSA = 'https://dibsamexico.com/wp-content/stock.csv';
 
 // Codigos con "/". false: solo se ignoran los de serie/diametro en mm (60/22,

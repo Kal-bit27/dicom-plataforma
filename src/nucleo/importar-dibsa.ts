@@ -1,5 +1,5 @@
 import {
-  CATEGORIAS_MARTIN_PERMITIDAS, HORAS_SINCRONIZACION, MARCAS_INVENTARIO_PROPIO,
+  CATEGORIAS_MARTIN_PERMITIDAS, HORAS_SINCRONIZACION, HORAS_SINCRONIZACION_SABADO, MARCAS_INVENTARIO_PROPIO,
   MARCAS_SOLO_CONSULTA, SUCURSALES, SUCURSAL_LOCAL,
 } from './configuracion.ts';
 import { esDiaHabil, horaLocal } from './entrega.ts';
@@ -154,10 +154,88 @@ export function importarDibsa(textoCsv: string): ResultadoImportacion {
   return { productos, renglonesLeidos: filas.length, descartados, repetidosUnidos };
 }
 
-// La actualizacion solo corre de lunes a viernes a las horas configuradas
-// (hora del centro de Mexico: 9:00, 15:00 y 19:00). Un programador la invoca
-// cada hora y esta funcion decide si toca.
-export function tocaSincronizar(ahora: Date, horas = HORAS_SINCRONIZACION): boolean {
+// Existencia de ISB desde su propio archivo (inventario de DICOM en CDMX). El
+// precio sigue siendo el de DIBSA; el del archivo de ISB (USD) se ignora. No
+// modifica los productos recibidos: devuelve copias.
+//
+// Cruce, de lo mas estricto a lo mas flexible (gana el primer nivel que
+// encuentra algo): numero de parte exacto (en mayusculas), clave de busqueda,
+// y clave sin ceros a la izquierda (DIBSA escribe 026X38X8TCFPM y ISB
+// 26X38X8TCFPM). Si un nivel junta piezas distintas del archivo (NA49/22 y
+// NA4922), se toma la menor existencia para no prometer de mas. Se consideran
+// tambien los otros nombres de la pieza; entre varios cruces gana el mayor.
+// Una pieza ISB que no aparece en el archivo queda con existencia 0.
+const NIVELES_CRUCE_ISB: ((numeroDeParte: string) => string)[] = [
+  (n) => n.trim().toUpperCase(),
+  claveDeBusqueda,
+  (n) => claveDeBusqueda(n).replace(/^0+(?=\d)/, ''),
+];
+
+export interface ResultadoExistenciaIsb {
+  productos: ProductoDibsa[];
+  numerosIsb: number;            // numeros de parte de la marca ISB en el archivo
+  conExistenciaDelArchivo: number; // piezas ISB de DIBSA encontradas en el archivo
+  sinRenglonIsb: number;         // piezas ISB de DIBSA que no estan en el archivo (quedan en 0)
+  soloEnIsb: number;             // numeros de parte del archivo sin precio en DIBSA (no se exportan)
+  soloEnIsbConExistencia: number;
+}
+
+export function aplicarExistenciaIsb(productos: ProductoDibsa[], textoCsvIsb: string): ResultadoExistenciaIsb {
+  const filas = leerCsv(textoCsvIsb);
+  if (!filas.length || !('ID_PRODUCTO' in filas[0]) || !('EXISTENCIA' in filas[0])) {
+    throw new Error('El archivo de ISB no trae las columnas ID_PRODUCTO y EXISTENCIA');
+  }
+  const exactos = new Map<string, number>();
+  for (const f of filas) {
+    if (!MARCAS_INVENTARIO_PROPIO.has(normalizarMarca(f.MARCA ?? ''))) continue;
+    const id = (f.ID_PRODUCTO ?? '').trim().toUpperCase();
+    if (!id) continue;
+    exactos.set(id, Math.max(exactos.get(id) ?? 0, entero((f.EXISTENCIA ?? '').trim())));
+  }
+  if (!exactos.size) throw new Error('El archivo de ISB no trae renglones de la marca ISB');
+  const niveles = NIVELES_CRUCE_ISB.map((llave) => {
+    const ids = new Map<string, string[]>();
+    for (const id of exactos.keys()) ids.set(llave(id), [...(ids.get(llave(id)) ?? []), id]);
+    return { llave, ids };
+  });
+
+  const usados = new Set<string>();
+  let conExistenciaDelArchivo = 0, sinRenglonIsb = 0;
+  const resultado = productos.map((p) => {
+    if (!MARCAS_INVENTARIO_PROPIO.has(p.marca)) return p;
+    const nombres = [p.numeroDeParte, ...p.otrosNombres];
+    let cruces: string[][] = [];
+    for (const { llave, ids } of niveles) {
+      cruces = nombres.map((n) => ids.get(llave(n)) ?? []).filter((x) => x.length);
+      if (cruces.length) break;
+    }
+    const ids = cruces.flat();
+    ids.forEach((id) => usados.add(id));
+    if (ids.length) conExistenciaDelArchivo++; else sinRenglonIsb++;
+    const cantidad = Math.max(0, ...cruces.map((grupo) => Math.min(...grupo.map((id) => exactos.get(id)!))));
+    const existencias: Record<string, number> = {};
+    for (const s of SUCURSALES) existencias[s] = s === SUCURSAL_LOCAL ? cantidad : 0;
+    return {
+      ...p, existencias, existenciaLocal: cantidad, existenciaTotal: cantidad,
+      existenciaDesdeInventarioPropio: true,
+    };
+  });
+
+  const sobrantes = [...exactos.keys()].filter((id) => !usados.has(id));
+  return {
+    productos: resultado, numerosIsb: exactos.size, conExistenciaDelArchivo, sinRenglonIsb,
+    soloEnIsb: sobrantes.length,
+    soloEnIsbConExistencia: sobrantes.filter((id) => exactos.get(id)! > 0).length,
+  };
+}
+
+// La actualizacion solo corre a las horas configuradas (hora del centro de
+// Mexico): lunes a viernes 9:00, 15:00 y 19:00; sabado 9:00 y 13:00. Un
+// programador la invoca cada hora y esta funcion decide si toca.
+export function tocaSincronizar(
+  ahora: Date, horas = HORAS_SINCRONIZACION, horasSabado = HORAS_SINCRONIZACION_SABADO,
+): boolean {
   const { dia, hora } = horaLocal(ahora);
+  if (dia === 6) return horasSabado.includes(hora);
   return esDiaHabil(dia) && horas.includes(hora);
 }

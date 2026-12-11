@@ -25,8 +25,11 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 
 ## Actualización automática desde DIBSA
 
-- GitHub Actions descarga el archivo de existencias de DIBSA de lunes a viernes a las 9:00, 15:00 y 19:00 (hora del centro de México).
-- Si la descarga falla, pesa menos de 1 MB o no trae la columna `ID_PRODUCTO`, el proceso se detiene y `sitio/datos.json` no se toca.
+- GitHub Actions descarga el archivo de existencias de DIBSA y el de ISB de lunes a viernes a las 9:00, 15:00 y 19:00, y el sábado a las 9:00 y 13:00 (hora del centro de México).
+- Si una descarga falla, el archivo de DIBSA pesa menos de 1 MB, el de ISB menos de 100 KB, o alguno no trae la columna `ID_PRODUCTO`, el proceso se detiene y `sitio/datos.json` no se toca.
+- Precio de venta: costo (precio DIBSA × factor de la marca) + 25 % de utilidad.
+- Solo se publican piezas con existencia; las de "solo cotizar" se muestran aunque no haya.
+- ISB es inventario propio en CDMX: su existencia sale de `https://italiarodamientos.com/wp-content/stock-i.csv` (opción `--isb` del exportador) y su precio, de DIBSA. Una pieza ISB que no está en ese archivo queda sin existencia; las que solo están en ese archivo (sin precio de DIBSA) no se publican.
 - Si todo sale bien, genera `sitio/datos.json` y lo guarda en el repositorio solo cuando cambió.
 - Para correrla a mano: pestaña Actions > "Actualizar catálogo DIBSA" > Run workflow.
 - El horario está en UTC dentro del archivo; México centro no usa horario de verano, así que no cambia durante el año.
@@ -44,7 +47,6 @@ Requiere Node 22.18 o superior. No hay dependencias que instalar.
 
 ## Pendiente de definir por DICOM
 
-- Utilidad sobre el costo (hoy 20% provisional).
 - Correo para avisos de pedido y solicitudes.
 - Repositorio de GitHub, dominio y cuentas (Vercel, Supabase, Mercado Pago, PAC).
 

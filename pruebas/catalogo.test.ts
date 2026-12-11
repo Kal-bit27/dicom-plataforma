@@ -45,7 +45,7 @@ test('fecha en hora del centro de Mexico, lista para mostrar', () => {
 test('formato v2: diccionarios e indices', () => {
   const c = exportarCatalogo([
     producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', datos: ['Juego interno C3'], existenciaLocal: 2, existenciaTotal: 5 }),
-    producto({ numeroDeParte: 'A-100', marca: 'OPTIBELT', categoria: 'BANDA', descripcion: 'BANDA OPTIBELT' }),
+    producto({ numeroDeParte: 'A-100', marca: 'OPTIBELT', categoria: 'BANDA', descripcion: 'BANDA OPTIBELT', existenciaTotal: 1 }),
   ], { fecha: FECHA });
   assert.equal(c.v, 2);
   assert.equal(c.fecha, '8 de diciembre de 2026, 11:42 a.m.');
@@ -60,23 +60,37 @@ test('formato v2: diccionarios e indices', () => {
   for (const [g] of c.tipos) assert.ok((GRUPOS as readonly string[]).includes(g));
 });
 
-test('solo se exporta lo publicable, primero con existencia y luego por marca y numero de parte', () => {
+test('solo se exporta lo publicable con existencia, ordenado por marca y numero de parte', () => {
   const c = exportarCatalogo([
-    producto({ numeroDeParte: '6206', marca: 'SKF' }),
+    producto({ numeroDeParte: '6206', marca: 'SKF', existenciaTotal: 2 }),
     producto({ numeroDeParte: '6205', marca: 'SKF', existenciaTotal: 1 }),
-    producto({ numeroDeParte: '6204', marca: 'SKF', publicar: false }),
-    producto({ numeroDeParte: '6300', marca: 'FAG' }),
+    producto({ numeroDeParte: '6204', marca: 'SKF', publicar: false, existenciaTotal: 5 }),
+    producto({ numeroDeParte: '6300', marca: 'FAG', existenciaTotal: 4 }),
     producto({ numeroDeParte: '6201', marca: 'SKF', existenciaTotal: 3, existenciaLocal: 3 }),
     producto({ numeroDeParte: '6309', marca: 'FAG', existenciaTotal: 1 }),
   ], { fecha: FECHA });
   assert.deepEqual(c.cat.map((r) => `${c.marcas[r[1] as number]} ${r[0]}`),
-    ['FAG 6309', 'SKF 6201', 'SKF 6205', 'FAG 6300', 'SKF 6206']);
+    ['FAG 6300', 'FAG 6309', 'SKF 6201', 'SKF 6205', 'SKF 6206']);
+});
+
+test('sin existencia no se exporta, salvo lo que solo se cotiza (va al final)', () => {
+  const c = exportarCatalogo([
+    producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas' }),
+    producto({ numeroDeParte: '6206', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaLocal: 5 }), // sin total: no
+    producto({ numeroDeParte: '6207', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 2 }),
+    producto({ numeroDeParte: '60B20', marca: 'MARTIN', categoria: 'CATARINA', descripcion: 'CATARINA MARTIN', soloConsulta: true }),
+    producto({ numeroDeParte: 'POLEAGM-320', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED' }),
+    producto({ numeroDeParte: 'A-100', marca: 'OPTIBELT', categoria: 'BANDA', descripcion: 'BANDA OPTIBELT' }),
+  ], { fecha: FECHA });
+  assert.deepEqual(c.cat.map((r) => r[0]), ['6207', '60B20', 'POLEAGM-320']);
+  assert.deepEqual(c.marcas, ['MARTIN', 'SKF', 'SPEED'], 'los diccionarios solo llevan lo exportado');
+  for (const r of c.cat) assert.ok(((r[5] as number | undefined) ?? 0) > 0 || r[11] === 1);
 });
 
 test('el precio exportado es el de venta y las piezas para cotizar van en 0 (nada interno se filtra)', () => {
   const productos = [
-    producto({ numeroDeParte: '62052RSR', marca: 'FAG', precioDibsa: 108.39, tipo: 'Rodamiento rígido de bolas' }),
-    producto({ numeroDeParte: 'UCP205', marca: 'TRANSLINK', precioDibsa: 77.77, categoria: 'CHUMACERA', tipo: 'Chumacera de pedestal' }),
+    producto({ numeroDeParte: '62052RSR', marca: 'FAG', precioDibsa: 108.39, tipo: 'Rodamiento rígido de bolas', existenciaTotal: 3 }),
+    producto({ numeroDeParte: 'UCP205', marca: 'TRANSLINK', precioDibsa: 77.77, categoria: 'CHUMACERA', tipo: 'Chumacera de pedestal', existenciaTotal: 3 }),
     producto({ numeroDeParte: '60B20', marca: 'MARTIN', precioDibsa: 333.33, categoria: 'CATARINA', descripcion: 'CATARINA MARTIN', soloConsulta: true }),
     producto({ numeroDeParte: 'POLEAGM-320', marca: 'SPEED', precioDibsa: 444.44, categoria: 'POLEA', descripcion: 'POLEA SPEED' }),
   ];
@@ -105,7 +119,7 @@ test('solo cotizar: catarinas, poleas, bujes QD/taper, Martin y reductores', () 
   const c = exportarCatalogo([
     producto({ numeroDeParte: 'QD-SH-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE QD SH TRANSLINK' }),
     producto({ numeroDeParte: 'TL1210-1', marca: 'TRANSLINK', categoria: 'BUJE', descripcion: 'BUJE TAPER LOCK' }),
-    producto({ numeroDeParte: 'EGB1515E40', marca: 'INA', categoria: 'BUJE', descripcion: 'BUJE INA' }),
+    producto({ numeroDeParte: 'EGB1515E40', marca: 'INA', categoria: 'BUJE', descripcion: 'BUJE INA', existenciaTotal: 1 }),
     producto({ numeroDeParte: 'KSR16', marca: 'INA', categoria: 'CATARINA', descripcion: 'CATARINA INA' }),
     producto({ numeroDeParte: 'SF37DRS80S8', marca: 'SEW EURODRIVE', categoria: 'OTROS', descripcion: 'SF37DRS80S8 SEW EURODRIVE' }),
     producto({ numeroDeParte: 'COPLE1020G51', marca: 'FALK', categoria: 'OTROS', descripcion: 'FALK' }),
@@ -165,7 +179,7 @@ test('chumacera termoplastica lleva caja termoplastica e inserto de acero inoxid
   assert.equal(t.datos.filter((d) => d === 'Caja termoplástica').length, 1);
   assert.ok(!buscar(c, 'UCP205').datos.includes('Inserto de acero inoxidable'));
   // Aunque la nomenclatura no lo marque, el codigo basta.
-  const sinDatos = exportarCatalogo([producto({ numeroDeParte: 'UCPP206-20', marca: 'TRANSLINK', categoria: 'CHUMACERA', tipo: 'Chumacera de pedestal' })], { fecha: FECHA });
+  const sinDatos = exportarCatalogo([producto({ numeroDeParte: 'UCPP206-20', marca: 'TRANSLINK', categoria: 'CHUMACERA', tipo: 'Chumacera de pedestal', existenciaTotal: 1 })], { fecha: FECHA });
   assert.deepEqual(leer(sinDatos, sinDatos.cat[0]).datos, ['Caja termoplástica', 'Inserto de acero inoxidable']);
 });
 
@@ -177,10 +191,10 @@ test('medidas: propias primero; las ISO solo para rodamientos; peso aproximado',
   };
   const c = exportarCatalogo([
     ...importarDibsa(CSV).productos,
-    producto({ numeroDeParte: 'NU205', marca: 'FAG', tipo: 'Rodamiento de rodillos cilíndricos' }),
-    producto({ numeroDeParte: '625', marca: 'FAG', tipo: 'Rodamiento rígido de bolas' }),
-    producto({ numeroDeParte: 'MALA', marca: 'FAG', tipo: 'Rodamiento rígido de bolas' }),
-    producto({ numeroDeParte: '5205', marca: 'FAG', tipo: 'Rodamiento de bolas de contacto angular de dos hileras', codigoParaMedidas: '3205' }),
+    producto({ numeroDeParte: 'NU205', marca: 'FAG', tipo: 'Rodamiento de rodillos cilíndricos', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '625', marca: 'FAG', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'MALA', marca: 'FAG', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 1 }),
+    producto({ numeroDeParte: '5205', marca: 'FAG', tipo: 'Rodamiento de bolas de contacto angular de dos hileras', codigoParaMedidas: '3205', existenciaTotal: 1 }),
   ], { fecha: FECHA, medidas });
   assert.deepEqual(['d', 'D', 'B', 'kg'].map((k) => buscar(c, '6205')[k as 'd']), [25, 52, 15, 0.12]);
   assert.equal(buscar(c, 'NU205').kg, 0.14);   // rodillos: relleno 0.75
@@ -204,20 +218,22 @@ test('medidas: propias primero; las ISO solo para rodamientos; peso aproximado',
 test('se recortan del final los valores vacios sin mover posiciones', () => {
   const c = exportarCatalogo([
     producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 4 }),
-    producto({ numeroDeParte: '6206', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', otrosNombres: ['6206-J7'] }),
+    producto({ numeroDeParte: '6206', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', existenciaTotal: 2, otrosNombres: ['6206-J7'] }),
   ], { fecha: FECHA });
   const precio = calcularPrecio({ precioDibsa: 100, marca: 'SKF' }).precioVenta;
   assert.deepEqual(c.cat[0], ['6205', 0, 0, precio, 0, 4]);
-  assert.deepEqual(c.cat[1], ['6206', 0, 0, precio, 0, 0, 0, 0, 0, 0, [], 0, ['6206-J7']]);
+  assert.deepEqual(c.cat[1], ['6206', 0, 0, precio, 0, 2, 0, 0, 0, 0, [], 0, ['6206-J7']]);
 });
 
-test('lo mas pedido: primera pieza con existencia en CDMX por regla; si falta, se rellena', () => {
+test('lo mas pedido: la pieza con mas existencia en CDMX por regla; si falta, se rellena', () => {
   const b = 'Rodamiento rígido de bolas';
   const c = exportarCatalogo([
     producto({ numeroDeParte: '62052RSRC3', marca: 'FAG', tipo: b, existenciaLocal: 0, existenciaTotal: 5 }),
     producto({ numeroDeParte: '62052RSR', marca: 'FAG', tipo: b, existenciaLocal: 7, existenciaTotal: 7 }),
     producto({ numeroDeParte: '62052RSRL038', marca: 'FAG', tipo: b, existenciaLocal: 9, existenciaTotal: 9 }),
-    producto({ numeroDeParte: '6203-2Z', marca: 'SKF', tipo: b, existenciaLocal: 1, existenciaTotal: 1 }),
+    producto({ numeroDeParte: '6203', marca: 'SKF', tipo: b, existenciaLocal: 1, existenciaTotal: 1 }),
+    producto({ numeroDeParte: '6203-2Z', marca: 'SKF', tipo: b, existenciaLocal: 4, existenciaTotal: 4 }),
+    producto({ numeroDeParte: '6203-2RS', marca: 'SKF', tipo: b, existenciaLocal: 4, existenciaTotal: 6 }),  // empate: la primera
     producto({ numeroDeParte: 'NK25/16', marca: 'INA', tipo: 'Rodamiento de agujas', existenciaLocal: 2, existenciaTotal: 2 }),
     producto({ numeroDeParte: '6310', marca: 'NSK', tipo: b, existenciaLocal: 50, existenciaTotal: 50 }),
     producto({ numeroDeParte: '6311', marca: 'NSK', tipo: b, existenciaLocal: 60, existenciaTotal: 60 }),
@@ -228,7 +244,7 @@ test('lo mas pedido: primera pieza con existencia en CDMX por regla; si falta, s
   ], { fecha: FECHA });
   const top = c.top.map((i) => c.cat[i][0]);
   assert.equal(top.length, 8);
-  assert.deepEqual(top.slice(0, 3), ['62052RSR', '6203-2Z', 'NK25/16']);
+  assert.deepEqual(top.slice(0, 3), ['62052RSRL038', '6203-2RS', 'NK25/16']);
   assert.deepEqual(top.slice(3), ['6311', '6310', '6003', '6002', '6001']);
   assert.equal(new Set(c.top).size, 8);
 });

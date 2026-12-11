@@ -170,7 +170,7 @@ export const DATO_INSERTO_INOXIDABLE = 'Inserto de acero inoxidable';
 export const RE_CHUMACERA_TERMOPLASTICA = /^(SS)?(UC|UK)(P|F|FL|T|FC|PA|FB|FA|HA|PE|FE|FLE|FCE)X?P\d{2,3}/;
 
 // ---------- Lo mas pedido ----------
-// [marca, la clave empieza con]; se toma la primera con existencia en CDMX.
+// [marca, la clave empieza con]; se toma la de mas existencia en CDMX.
 export const TOP_PEDIDOS: [string, string][] = [
   ['FAG', '62052RS'], ['SKF', '6203'], ['TIMKEN', 'LM11949'], ['ISB', 'UCP205'],
   ['NKE', '62062RS'], ['FERSA', '6204'], ['SNR', '6305'], ['INA', 'NK25'],

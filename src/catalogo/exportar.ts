@@ -132,16 +132,19 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
       || a.i - b.i)
     .map(({ p }) => p);
 
-  const piezas = publicables.map((p) => {
+  // Solo se publica lo que tiene existencia, salvo lo que se cotiza (sin precio),
+  // que se muestra aunque no haya.
+  const piezas = publicables.flatMap((p) => {
     const { grupo, nombre } = clasificar(p);
     const cot = soloCotizar(p, grupo);
+    if (!cot && !(p.existenciaTotal > 0)) return [];
     const medidas = medidasDe(p, grupo, opciones);
-    return {
+    return [{
       p, grupo, nombre, cot, medidas,
       precio: cot ? 0 : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca }).precioVenta,
       datos: datosDeFicha(p, grupo),
       kg: pesoAproximadoKg(medidas, grupo),
-    };
+    }];
   });
 
   // Diccionarios. Marcas por orden alfabetico; tipos por grupo y nombre; datos
@@ -178,12 +181,17 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
     return renglon;
   });
 
-  // Lo mas pedido: la primera pieza con existencia en CDMX de cada regla; si
-  // falta alguna, se rellena con rodamientos con existencia en CDMX: primero
-  // por grupo (bolas antes que agujas sueltas) y dentro, los de mas existencia.
+  // Lo mas pedido: de cada regla, la pieza con mas existencia en CDMX (en
+  // empate, la primera del catalogo); si falta alguna, se rellena con
+  // rodamientos con existencia en CDMX: primero por grupo (bolas antes que
+  // agujas sueltas) y dentro, los de mas existencia.
   const top: number[] = [];
   for (const [marca, prefijo] of TOP_PEDIDOS) {
-    const i = piezas.findIndex((x) => x.p.marca === marca && x.p.clave.startsWith(prefijo) && x.p.existenciaLocal > 0);
+    let i = -1;
+    piezas.forEach((x, j) => {
+      if (x.p.marca !== marca || !x.p.clave.startsWith(prefijo) || !(x.p.existenciaLocal > 0)) return;
+      if (i < 0 || x.p.existenciaLocal > piezas[i].p.existenciaLocal) i = j;
+    });
     if (i >= 0 && !top.includes(i)) top.push(i);
   }
   const relleno = piezas
