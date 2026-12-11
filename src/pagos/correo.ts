@@ -13,6 +13,8 @@ export interface ContenidoCorreo {
 
 export interface Correo extends ContenidoCorreo {
   para: string;               // uno o varios correos separados por comas (CORREO_PEDIDOS)
+  responderA?: string;        // Reply-To
+  copiaOculta?: string;       // CCO, uno o varios separados por comas
 }
 
 // "a@x.mx, b@y.com" -> ["a@x.mx", "b@y.com"]
@@ -21,7 +23,7 @@ export function listaDeCorreos(para: string): string[] {
 }
 
 export async function enviarCorreo(
-  correo: Correo, config: ConfiguracionPagos, fetchFn: typeof fetch = fetch,
+  correo: Correo, config: Pick<ConfiguracionPagos, 'resendApiKey' | 'correoRemitente'>, fetchFn: typeof fetch = fetch,
 ): Promise<void> {
   if (!config.resendApiKey || !config.correoRemitente) {
     throw new Error('No se puede enviar el correo: faltan RESEND_API_KEY o CORREO_REMITENTE');
@@ -35,6 +37,8 @@ export async function enviarCorreo(
       subject: correo.asunto,
       html: correo.html,
       text: correo.texto,
+      ...(correo.responderA ? { reply_to: correo.responderA } : {}),
+      ...(correo.copiaOculta ? { bcc: listaDeCorreos(correo.copiaOculta) } : {}),
     }),
   });
   if (!r.ok) {

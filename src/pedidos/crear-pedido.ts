@@ -42,7 +42,8 @@ const INTENTOS_FOLIO = 10;
 // Sin caracteres que se confunden al dictarlos o leerlos: 0/O, 1/I/L.
 export const ALFABETO_FOLIO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
-export function generarFolio(): string {
+// D-XXXXXXXX para pedidos; C-XXXXXXXX para cotizaciones (crear-cotizacion.ts).
+export function generarFolio(prefijo = 'D'): string {
   let s = '';
   // 248 = 31 x 8: se descartan los bytes mayores para no cargar el azar hacia ninguna letra.
   while (s.length < 8) {
@@ -50,7 +51,7 @@ export function generarFolio(): string {
       if (b < 248 && s.length < 8) s += ALFABETO_FOLIO[b % ALFABETO_FOLIO.length];
     }
   }
-  return `D-${s}`;
+  return `${prefijo}-${s}`;
 }
 
 const error = (status: number, mensaje: string, extra: Record<string, unknown> = {}) =>
@@ -62,7 +63,7 @@ export function manejarCrearPedido(request: Request, deps: DependenciasCrearPedi
 
 // ---------- validacion ----------
 
-class DatoInvalido extends Error {
+export class DatoInvalido extends Error {
   campo: string;
   constructor(campo: string, mensaje: string) {
     super(mensaje);
@@ -72,7 +73,7 @@ class DatoInvalido extends Error {
 
 interface OpcionesTexto { requerido?: boolean; max?: number }
 
-function texto(v: unknown, campo: string, nombre: string, { requerido = true, max = 200 }: OpcionesTexto = {}): string | null {
+export function texto(v: unknown, campo: string, nombre: string, { requerido = true, max = 200 }: OpcionesTexto = {}): string | null {
   if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) {
     if (requerido) throw new DatoInvalido(campo, `Falta ${nombre}`);
     return null;
@@ -85,10 +86,10 @@ function texto(v: unknown, campo: string, nombre: string, { requerido = true, ma
 
 const requerido = (v: unknown, campo: string, nombre: string, max?: number) => texto(v, campo, nombre, { max })!;
 
-const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 // Sin comas ni espacios: un correo con coma mandaria la confirmacion a varios buzones.
-const RE_CORREO = /^[^\s@,;<>()"'[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
+export const RE_CORREO = /^[^\s@,;<>()"'[\]\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
 const RE_CODIGO_POSTAL = /^\d{5}$/;
 // Persona moral: 3 letras + fecha + homoclave (12); persona fisica: 4 letras (13).
 const RE_RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/;

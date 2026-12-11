@@ -1,4 +1,4 @@
-// CORS para las rutas que llama la pagina (/api/pedidos y /api/pagos/crear).
+// CORS para las rutas que llama la pagina (/api/pedidos, /api/pagos/crear y /api/cotizaciones).
 // La pagina puede vivir en otro dominio que la API: solo se permite el origen
 // de URL_SITIO, nunca "*". Responde la consulta previa (OPTIONS) del navegador.
 

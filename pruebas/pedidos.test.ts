@@ -75,7 +75,7 @@ test('catalogo: mismo precio y costo que el exportador; lo no publicado no entra
   const esperado = calcularPrecio({ precioDibsa: 100, marca: 'SKF' });
   assert.deepEqual(p, {
     numeroDeParte: '6205-2RS', marca: 'SKF', precioVenta: esperado.precioVenta, costo: esperado.costo,
-    existenciaTotal: 50, pesoKg: null, soloCotizar: false,
+    existenciaTotal: 50, existenciaLocal: 10, pesoKg: null, soloCotizar: false,
   });
   assert.equal(p?.precioVenta, 125);
   assert.equal(catalogo.buscar('NO-PUBLICAR', 'SKF'), null);

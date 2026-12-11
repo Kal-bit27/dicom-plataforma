@@ -18,6 +18,7 @@ export interface ProductoServidor {
   precioVenta: number;       // al cliente, sin IVA (0 si solo se cotiza)
   costo: number;             // interno: lo que paga DICOM, sin IVA
   existenciaTotal: number;   // suma de sucursales (ISB: inventario propio)
+  existenciaLocal?: number;  // CDMX (ISB: inventario propio); la usa la cotizacion
   pesoKg: number | null;     // null = no se conoce; < 0 = por confirmar (envio por cotizar)
   soloCotizar: boolean;      // tambien sin precio ("precio no disponible en linea")
   otrosNombres?: string[];   // tambien se encuentra por estos (KWVE20G3V1 = KWVE 20-G3-V1)
@@ -83,6 +84,7 @@ export function catalogoDesdeProductos(
       precioVenta: precio?.precioVenta ?? 0,
       costo: precio?.costo ?? 0,
       existenciaTotal: p.existenciaTotal,
+      existenciaLocal: p.existenciaLocal,
       pesoKg: kg !== 0 ? kg : sinTablas && precio ? PESO_POR_CONFIRMAR_KG : null,
       soloCotizar: cot,
       ...(p.otrosNombres.length ? { otrosNombres: [...p.otrosNombres] } : {}),

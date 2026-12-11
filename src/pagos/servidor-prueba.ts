@@ -6,6 +6,10 @@
 //   POST /api/pedidos         carrito -> {"folio", "subtotal", "envio", "envio_con_iva", "iva", "total"}
 //   POST /api/pagos/crear     {"folio"} -> {"urlPago"}
 //   POST /api/pagos/webhook   notificaciones de Mercado Pago
+//   POST /api/cotizaciones    lista del cliente -> {"folio", "enviado"}; manda la cotizacion por correo
+//
+// Sin RESEND_API_KEY, el correo de /api/cotizaciones no se manda: se imprime en
+// la consola (asunto y texto) y la ruta responde como si se hubiera enviado.
 //
 // Catalogo para /api/pedidos: el stock.csv de DIBSA indicado en STOCK_CSV (y el
 // de ISB en STOCK_ISB_CSV, opcional). Sin STOCK_CSV se usa un catalogo minimo
@@ -19,10 +23,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { familiaIso, medidasEstimadas, medidasIso } from '../catalogo/medidas-iso.ts';
 import { envioConIva } from '../nucleo/entrega.ts';
 import { catalogoDesdeCsv, type CatalogoEnMemoria } from '../pedidos/catalogo-servidor.ts';
+import { manejarCrearCotizacion } from '../pedidos/crear-cotizacion.ts';
 import { manejarCrearPedido } from '../pedidos/crear-pedido.ts';
 import { LIMITE_CUERPO_ADAPTADOR_BYTES, leerCuerpoNode } from './adaptador-node.ts';
 import { leerConfiguracionPagos, type ConfiguracionPagos } from './configuracion-pagos.ts';
-import { escaparHtml as h, listaDeCorreos } from './correo.ts';
+import { escaparHtml as h, listaDeCorreos, type Correo } from './correo.ts';
 import { manejarCrearPago } from './crear-pago.ts';
 import { RepositorioEnMemoria, type Pedido } from './pedidos.ts';
 import { manejarWebhook } from './webhook.ts';
@@ -90,6 +95,11 @@ function cargarCatalogo(): CatalogoEnMemoria {
 }
 const catalogo = cargarCatalogo();
 
+// Sin clave de Resend la cotizacion se imprime en vez de enviarse.
+const enviarCotizacion = config.resendApiKey ? undefined : async (c: Correo) => {
+  console.log(`[correo simulado, sin RESEND_API_KEY] Asunto: ${c.asunto}\n${c.texto}`);
+};
+
 const MENSAJES_RESULTADO: Record<string, string> = {
   aprobado: 'Mercado Pago aprobó el pago. El pedido cambia a PAGADO cuando llega la notificación.',
   pendiente: 'El pago quedó pendiente en Mercado Pago.',
@@ -128,6 +138,9 @@ ${boton}
 async function rutear(request: Request, ipSocket: string | null): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/api/pedidos') return manejarCrearPedido(request, { config, repositorio, catalogo, ipSocket });
+  if (url.pathname === '/api/cotizaciones') {
+    return manejarCrearCotizacion(request, { config, catalogo, ipSocket, enviar: enviarCotizacion });
+  }
   if (url.pathname === '/api/pagos/crear') return manejarCrearPago(request, { config, repositorio, ipSocket });
   if (url.pathname === '/api/pagos/webhook') return manejarWebhook(request, { config, repositorio });
   const m = url.pathname.match(/^\/pedido\/([^/]+)$/);

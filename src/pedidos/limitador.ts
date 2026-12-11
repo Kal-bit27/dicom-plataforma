@@ -1,4 +1,4 @@
-// Limite de solicitudes por IP para /api/pedidos y /api/pagos/crear: evita que
+// Limite de solicitudes por IP para /api/pedidos, /api/pagos/crear y /api/cotizaciones: evita que
 // un solo cliente llene la base de pedidos o abra preferencias de pago sin fin.
 //
 // Vive en la memoria del proceso. En un servidor sin estado (serverless) cada
@@ -72,6 +72,8 @@ export function ipDelCliente(request: Request, ipSocket?: string | null): string
 const DIEZ_MINUTOS_MS = 10 * 60 * 1000;
 export const LIMITE_PEDIDOS = { maximo: 10, ventanaMs: DIEZ_MINUTOS_MS };
 export const LIMITE_CREAR_PAGO = { maximo: 30, ventanaMs: DIEZ_MINUTOS_MS };
+// /api/cotizaciones manda un correo a la direccion que escribe quien llama: tope bajo.
+export const LIMITE_COTIZACIONES = { maximo: 5, ventanaMs: DIEZ_MINUTOS_MS };
 
 // Respuesta 429 con Retry-After, o null si la solicitud cabe en el limite.
 export function revisarLimite(limitador: LimitadorPorIp, clave: string): Response | null {

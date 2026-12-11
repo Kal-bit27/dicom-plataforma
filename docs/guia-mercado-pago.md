@@ -33,6 +33,12 @@ Para conectarla solo hay que poner la dirección del servidor en la página, en 
 - Mientras la línea esté vacía (`content=""`), la página no cobra en línea: manda el pedido a ventas por correo o WhatsApp. En cuanto se pone la dirección del servidor, empieza a cobrar con Mercado Pago.
 - En el servidor, `URL_SITIO` debe ser la dirección de la página (por ejemplo `https://tu-dominio.mx`): es la única que puede crear pedidos y pedir ligas de pago, y a ella regresa Mercado Pago al cliente después de pagar.
 
+### Cotización masiva por correo (`POST /api/cotizaciones`)
+
+La página manda el correo del cliente (y, si los dio, nombre, empresa y teléfono) y su lista: hasta 200 renglones con lo que escribió (`pedida`), la pieza del catálogo que encontró la página (`marca` y `parte`, si encontró una) y la cantidad. El servidor pone los precios con su propio catálogo (nunca los del navegador): cada pieza con precio lleva precio unitario, importe, existencia en CDMX y total, y el aviso de entrega; las de "solo cotizar" salen como **Por cotizar** y las que no encontró, como **Sin coincidencia: la cotizamos y le respondemos por correo**. Suma subtotal, IVA de 16 % y total, sin envío ("El envío se calcula al confirmar el pedido"), con vigencia de 24 horas, y responde `201 {"folio": "C-XXXXXXXX", "enviado": true}`. No se guarda nada; solo queda en el registro del servidor el folio y el número de renglones.
+
+El correo sale de `CORREO_REMITENTE` al cliente, con asunto `Cotización DICOM <folio>`, copia oculta a los correos de `CORREO_PEDIDOS` (los mismos del aviso de pedido pagado) y respuesta al primero de ellos. Trae el botón **Agregar toda la cotización al carrito**, que abre `URL_SITIO/?cot=...` con las piezas que tienen precio y existencia (máximo 60). Como manda correo a la dirección que escribe quien la pide, solo se aceptan 5 cotizaciones por IP cada 10 minutos (después: 429) y las mismas revisiones que los pedidos (solo desde `URL_SITIO`, JSON, cuerpo de 60 KB máximo). Si Resend falla responde 502 y la página ofrece mandar la lista por correo. No necesita variables nuevas.
+
 ## Paso 1. Crear la aplicación
 
 1. Entra a [Tus integraciones](https://www.mercadopago.com.mx/developers/panel/app) con tu cuenta de Mercado Pago de DICOM.

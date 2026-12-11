@@ -1,5 +1,5 @@
-// Revisiones comunes de las rutas que llama la pagina (/api/pedidos y
-// /api/pagos/crear) antes de tocar el cuerpo.
+// Revisiones comunes de las rutas que llama la pagina (/api/pedidos,
+// /api/pagos/crear y /api/cotizaciones) antes de tocar el cuerpo.
 import { origenDe } from './cors.ts';
 
 const error = (status: number, mensaje: string) => Response.json({ error: mensaje }, { status });
