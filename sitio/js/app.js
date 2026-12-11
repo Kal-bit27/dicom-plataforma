@@ -8,7 +8,7 @@ var pg=document.querySelector('.pg');
 var $=function(s,r){return (r||document).querySelector(s);};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 var IVA=0.16, WA='https://wa.me/525611294121', CORREO='Ventas_Dicom@distind.com.mx';
-/* envío: gratis desde ENVIO_MINIMO antes de IVA; abajo cuesta ENVIO_COSTO más IVA; con una pieza de más de ENVIO_PESO_MAX kg se cotiza.
+/* envío: gratis desde ENVIO_MINIMO antes de IVA; abajo cuesta ENVIO_COSTO con IVA incluido (el IVA se calcula solo sobre las piezas); con una pieza de más de ENVIO_PESO_MAX kg se cotiza.
    Corte de salida: CORTE horas (hora de Ciudad de México), lunes a viernes. Misma regla que src/nucleo/entrega.ts. */
 var ENVIO_MINIMO=2000, ENVIO_COSTO=199, ENVIO_PESO_MAX=30, CORTE=14;
 
@@ -211,7 +211,7 @@ function agrega(id,q){id=+id;var r=CAT[id];if(!r||r[11])return 0;var c=cart[id]|
 /* pieza (objeto de pieza() o fila del catálogo) cuyo envío se cotiza: más de ENVIO_PESO_MAX kg, o peso sin confirmar (kg = -1).
    Los textos de envío nunca muestran el peso. */
 function pesada(p){var kg=Array.isArray(p)?p[9]||0:p&&p.kg||0;return kg>ENVIO_PESO_MAX||kg<0;}
-var ENVIO_TXT='Envío $'+num(ENVIO_COSTO)+' más IVA; gratis en compras desde $'+num(ENVIO_MINIMO)+' antes de IVA.';
+var ENVIO_TXT='Envío $'+num(ENVIO_COSTO)+' con IVA incluido; gratis en compras desde $'+num(ENVIO_MINIMO)+' antes de IVA.';
 /* envío del pedido (subtotal antes de IVA): k 'gratis' | 'cobrado' | 'cotizar' (alguna pieza pesada(); el total no lo incluye) */
 function envio(s,pesado,vacio){
  var av=Math.min(1,Math.max(0,s/ENVIO_MINIMO));
@@ -222,8 +222,8 @@ function envio(s,pesado,vacio){
 function totales(){
  var s=0,pes=false,ks=Object.keys(cart);
  ks.forEach(function(k){s+=(CAT[k][3]||0)*cart[k].q;if(pesada(CAT[k]))pes=true;});
- s=r2(s);var e=envio(s,pes,!ks.length),i=r2((s+e.costo)*IVA);
- return {s:s,e:e.costo,env:e,i:i,t:r2(s+e.costo+i)};
+ s=r2(s);var e=envio(s,pes,!ks.length),i=r2(s*IVA);
+ return {s:s,e:e.costo,env:e,i:i,t:r2(s+i+e.costo)};
 }
 if(CAT.length)resuelve(leeGuardado());
 
@@ -253,7 +253,7 @@ function animaBarras(){
 }
 function resumen(conBoton){
  var t=totales(),n=piezas(),e=t.env;
- return barra(e)+'<dl class="tot"><div><dt>Subtotal ('+n+(n===1?' pieza':' piezas')+')</dt><dd>'+$m(t.s)+'</dd></div><div><dt>Envío</dt><dd>'+(e.k==='cotizar'?'Por cotizar':e.costo?$m(e.costo):'Gratis')+'</dd></div><div><dt>IVA 16 %</dt><dd>'+$m(t.i)+'</dd></div><div class="gt"><dt>'+(e.k==='cotizar'?'Total sin envío':'Total')+'</dt><dd>'+$m(t.t)+'</dd></div></dl>'+(conBoton||'');
+ return barra(e)+'<dl class="tot"><div><dt>Subtotal ('+n+(n===1?' pieza':' piezas')+')</dt><dd>'+$m(t.s)+'</dd></div><div><dt>Envío</dt><dd>'+(e.k==='cotizar'?'Por cotizar':e.costo?$m(e.costo)+' <small class="iv">IVA incluido</small>':'Gratis')+'</dd></div><div><dt>IVA 16 %</dt><dd>'+$m(t.i)+'</dd></div><div class="gt"><dt>'+(e.k==='cotizar'?'Total sin envío':'Total')+'</dt><dd>'+$m(t.t)+'</dd></div></dl>'+(conBoton||'');
 }
 var PINTA=[];
 function trasPintar(){pintaCuentas();animaBarras();PINTA.forEach(function(f){f();});}

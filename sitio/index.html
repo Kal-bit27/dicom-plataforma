@@ -39,9 +39,31 @@
    "telephone": "+52 56 1129 4121",
    "address": {
     "@type": "PostalAddress",
-    "addressLocality": "Ciudad de México",
+    "streetAddress": "Cañito 25, Col. San Diego",
+    "addressLocality": "Coyoacán",
+    "addressRegion": "Ciudad de México",
     "addressCountry": "MX"
    },
+   "openingHoursSpecification": [
+    {
+     "@type": "OpeningHoursSpecification",
+     "dayOfWeek": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+     ],
+     "opens": "08:00",
+     "closes": "18:00"
+    },
+    {
+     "@type": "OpeningHoursSpecification",
+     "dayOfWeek": "Saturday",
+     "opens": "08:00",
+     "closes": "13:00"
+    }
+   ],
    "areaServed": {
     "@type": "Country",
     "name": "México",
@@ -55,18 +77,26 @@
      "email": "Ventas_Dicom@distind.com.mx",
      "areaServed": "MX",
      "availableLanguage": "es",
-     "hoursAvailable": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": [
-       "Monday",
-       "Tuesday",
-       "Wednesday",
-       "Thursday",
-       "Friday"
-      ],
-      "opens": "08:00",
-      "closes": "18:00"
-     }
+     "hoursAvailable": [
+      {
+       "@type": "OpeningHoursSpecification",
+       "dayOfWeek": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday"
+       ],
+       "opens": "08:00",
+       "closes": "18:00"
+      },
+      {
+       "@type": "OpeningHoursSpecification",
+       "dayOfWeek": "Saturday",
+       "opens": "08:00",
+       "closes": "13:00"
+      }
+     ]
     },
     {
      "@type": "ContactPoint",
@@ -75,18 +105,26 @@
      "email": "Ventas_Dicom@distind.com.mx",
      "areaServed": "MX",
      "availableLanguage": "es",
-     "hoursAvailable": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": [
-       "Monday",
-       "Tuesday",
-       "Wednesday",
-       "Thursday",
-       "Friday"
-      ],
-      "opens": "08:00",
-      "closes": "18:00"
-     }
+     "hoursAvailable": [
+      {
+       "@type": "OpeningHoursSpecification",
+       "dayOfWeek": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday"
+       ],
+       "opens": "08:00",
+       "closes": "18:00"
+      },
+      {
+       "@type": "OpeningHoursSpecification",
+       "dayOfWeek": "Saturday",
+       "opens": "08:00",
+       "closes": "13:00"
+      }
+     ]
     }
    ],
    "brand": [
@@ -175,7 +213,7 @@
    "hasShippingService": {
     "@type": "ShippingService",
     "name": "Envío a todo México",
-    "description": "Envío $199 más IVA; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte. Los pedidos pagados antes de las 2 p.m. en día hábil salen el mismo día si hay existencia en CDMX.",
+    "description": "Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte. Los pedidos pagados antes de las 2 p.m. en día hábil salen el mismo día si hay existencia en CDMX.",
     "fulfillmentType": "https://schema.org/FulfillmentTypeDelivery",
     "shippingConditions": [
      {
@@ -267,7 +305,7 @@
      "name": "¿Cuánto cuesta el envío?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Envío $199 más IVA; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte."
+      "text": "Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte."
      }
     },
     {
@@ -307,7 +345,7 @@
      "name": "¿Qué marcas de baleros y rodamientos manejan?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Surtimos FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB, NBI, Optibelt, McGill, Martin y SEW-Eurodrive, y también NSK, Koyo, Torrington, Fafnir y Falk."
+      "text": "Somos distribuidor autorizado de FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB, NBI, Optibelt, McGill, Martin y SEW-Eurodrive, y también surtimos NSK, Koyo, Torrington, Fafnir y Falk."
      }
     }
    ]
@@ -323,7 +361,7 @@
 <noscript><p class="nojs">Tu navegador no está ejecutando JavaScript, así que el buscador y el carrito no funcionan. Pide tus piezas por WhatsApp al <a href="https://wa.me/525611294121">56 1129 4121</a>, por teléfono al <a href="tel:+525571293275">55 7129 3275</a> o por correo a <a href="mailto:Ventas_Dicom@distind.com.mx">Ventas_Dicom@distind.com.mx</a>.</p></noscript>
 <div class="tb">
 <div class="w">
-<p class="ship">Envío $199 más IVA; gratis en compras desde $2,000 antes de IVA.</p>
+<p class="ship">Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA.</p>
 <nav aria-label="Atajos"><a href="tel:+525611294121">56 1129 4121</a><a href="#cotizador">Cotizador</a></nav></div></div>
 <header class="hd">
 <nav aria-label="Principal" class="w"><a class="lg" href="#/" aria-label="DICOM, inicio"><svg class="lgm" viewBox="-50 -44 100 88" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.2"><ellipse rx="46" ry="15"></ellipse><ellipse rx="46" ry="15" transform="rotate(60)"></ellipse><ellipse rx="46" ry="15" transform="rotate(120)"></ellipse></g><path d="M0 0 Q -1.5 5 -4 9" fill="none" stroke="#11914F" stroke-width="1.6" stroke-linecap="round"></path><g fill="#11914F"><path transform="rotate(45)" d="M0 0 C -4.5 -2 -6 -6.5 -3 -8 C -1.5 -8.8 0 -7.6 0 -6.4 C 0 -7.6 1.5 -8.8 3 -8 C 6 -6.5 4.5 -2 0 0 Z"></path><path transform="rotate(135)" d="M0 0 C -4.5 -2 -6 -6.5 -3 -8 C -1.5 -8.8 0 -7.6 0 -6.4 C 0 -7.6 1.5 -8.8 3 -8 C 6 -6.5 4.5 -2 0 0 Z"></path><path transform="rotate(225)" d="M0 0 C -4.5 -2 -6 -6.5 -3 -8 C -1.5 -8.8 0 -7.6 0 -6.4 C 0 -7.6 1.5 -8.8 3 -8 C 6 -6.5 4.5 -2 0 0 Z"></path><path transform="rotate(315)" d="M0 0 C -4.5 -2 -6 -6.5 -3 -8 C -1.5 -8.8 0 -7.6 0 -6.4 C 0 -7.6 1.5 -8.8 3 -8 C 6 -6.5 4.5 -2 0 0 Z"></path></g></svg><span><b>DICOM</b><small>DISTRIBUCIONES INDUSTRIALES COM</small></span></a>
@@ -463,8 +501,8 @@
 <section class="sec" id="marcas" aria-labelledby="h-marcas">
 <div class="w g">
 <div class="sh">
-<h2 class="t" id="h-marcas">Marcas que surtimos</h2>
-<p class="n">Debajo de cada logotipo, lo que surtimos de esa marca.</p></div>
+<h2 class="t" id="h-marcas">Somos distribuidor autorizado de estas marcas</h2>
+<p class="n">Debajo de cada logotipo, lo que tenemos de esa marca.</p></div>
 <div class="sc">
 <ul class="mcs rv">
 <li class="mc"><span class="lgo"><img class="logo" data-b="FAG" src="img/d535ef69.webp" alt="Logotipo de FAG" loading="lazy" decoding="async"></span>
@@ -546,7 +584,7 @@
 <h2 class="t" id="h-ent">Entrega y factura</h2></div>
 <dl class="sc dl rv">
 <div><dt>Sale hoy si pagas antes de las 2&nbsp;p.m.</dt><dd>Aplica de lunes a viernes, en día hábil, cuando la pieza está en nuestro almacén de CDMX. Si la pieza está en otra sucursal, la entrega tarda más.</dd></div>
-<div><dt>Envío a todo México</dt><dd>Envío $199 más IVA; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte.</dd></div>
+<div><dt>Envío a todo México</dt><dd>Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte.</dd></div>
 <div><dt>Factura CFDI 4.0 con cada pedido</dt><dd>Captura tus datos fiscales al pagar y recibe el PDF y el XML por correo. Todos los precios se muestran más IVA.</dd></div>
 <div><dt>Pago seguro con Mercado Pago</dt><dd>Tarjeta de crédito o débito, transferencia SPEI o efectivo. El cobro lo procesa Mercado Pago: DICOM no ve ni guarda los datos de tu tarjeta.</dd></div></dl></div></section>
 <section class="sec" id="contacto" aria-labelledby="h-cont">
@@ -556,8 +594,8 @@
 <p class="n">El equipo de ventas te atiende por WhatsApp, por teléfono y por correo.</p></div>
 <dl class="sc dl rv">
 <div><dt>WhatsApp y teléfono</dt><dd><a href="https://wa.me/525611294121" target="_blank" rel="noopener">56 1129 4121</a> · <a href="tel:+525571293275">55 7129 3275</a><span class="pc2">Respondemos el mismo día hábil.</span></dd></div>
-<div><dt>Horario de atención</dt><dd>Lunes a viernes, de 8:00 a 18:00 h, hora del centro de México.<span class="pc2">Los pedidos pagados antes de las 2 p.m. salen el mismo día hábil.</span></dd></div>
-<div><dt>Dirección</dt><dd>Ciudad de México.</dd></div>
+<div><dt>Horario de atención</dt><dd>Lunes a viernes de 8:00 a 18:00 h; sábados de 8:00 a 13:00 h, hora del centro de México.<span class="pc2">Los pedidos pagados antes de las 2 p.m. salen el mismo día hábil.</span></dd></div>
+<div><dt>Dirección</dt><dd>Cañito 25, Col. San Diego, Coyoacán, Ciudad de México.</dd></div>
 <div><dt>Correo</dt><dd><a href="mailto:Ventas_Dicom@distind.com.mx">Ventas_Dicom@distind.com.mx</a><span class="pc2">Para cotizaciones, facturas y seguimiento de pedidos.</span></dd></div>
 <div class="qrv"><dt>Escanea para escribirle a ventas</dt><dd><img class="qr" src="img/qr-ventas.svg" width="148" height="148" alt="Código QR para escribirle a ventas"><span class="qrt">Apunta la cámara de tu celular al código y se abre un correo nuevo para el equipo de ventas, con el asunto “Solicitud de cotización DICOM”.<a class="lk" href="mailto:Ventas_Dicom@distind.com.mx,dist.ind.com@gmail.com?subject=Solicitud%20de%20cotizaci%C3%B3n%20DICOM">Abrir el correo en este dispositivo</a></span></dd></div></dl></div></section>
 <section class="sec" id="preguntas" aria-labelledby="h-faq">
@@ -568,12 +606,12 @@
 <div class="sc faq">
 <details><summary>¿Qué es un balero y cómo leo su número de parte?</summary><p>Balero es como se le dice en México al rodamiento: la pieza que deja girar una flecha con poca fricción. El número de parte indica el tipo y la medida. En un 6205, el 6 indica rígido de bolas, el 2 la serie de medidas y el 05 el diámetro interior: 05 × 5 = 25 mm. Las letras del final dicen cómo viene cerrado: 2RS, sellado con hule por los dos lados; ZZ, blindado con tapa metálica por los dos lados. Si el número ya no se lee, mide el balero con vernier y <a href="#medida">búscalo por medida</a>.</p></details>
 <details><summary>¿Envían a todo México?</summary><p>Sí. Enviamos por paquetería a cualquier estado de la República desde nuestro almacén en Ciudad de México.</p></details>
-<details><summary>¿Cuánto cuesta el envío?</summary><p>Envío $199 más IVA; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte.</p></details>
+<details><summary>¿Cuánto cuesta el envío?</summary><p>Envío $199 con IVA incluido; gratis en compras desde $2,000 antes de IVA. Las piezas de gran peso se cotizan aparte.</p></details>
 <details><summary>¿Cuándo sale mi pedido?</summary><p>Si pagas antes de las 2 p.m. en día hábil y la pieza está en existencia en nuestro almacén de CDMX, tu pedido sale el mismo día. Si la pieza está en otra sucursal, la entrega tarda más.</p></details>
 <details><summary>¿Dan factura?</summary><p>Sí. Emitimos factura CFDI 4.0 con cada pedido. Captura tus datos fiscales al pagar y recibe el PDF y el XML por correo. Todos los precios se muestran más IVA.</p></details>
 <details><summary>¿Cómo puedo pagar?</summary><p>Con Mercado Pago: tarjeta de crédito o débito, transferencia SPEI o efectivo. El cobro lo procesa Mercado Pago; DICOM no ve ni guarda los datos de tu tarjeta.</p></details>
 <details><summary>¿Cómo cotizo catarinas, poleas o motorreductores?</summary><p>Envíanos el número de parte por WhatsApp al <a href="https://wa.me/525611294121" target="_blank" rel="noopener">56 1129 4121</a> o por correo a <a href="mailto:Ventas_Dicom@distind.com.mx">Ventas_Dicom@distind.com.mx</a>. Si no lo tienes, mándanos los datos de la pieza: de una catarina, el paso de la cadena, el número de dientes y el diámetro de la flecha; de una polea, el tipo de banda, el número de canales y el diámetro; de un motorreductor, la potencia, la velocidad de salida y la posición de montaje, o una foto de su placa. Te respondemos con precio más IVA y tiempo de entrega.</p></details>
-<details><summary>¿Qué marcas de baleros y rodamientos manejan?</summary><p>Surtimos FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB, NBI, Optibelt, McGill, Martin y SEW-Eurodrive, y también NSK, Koyo, Torrington, Fafnir y Falk.</p></details></div></div></section>
+<details><summary>¿Qué marcas de baleros y rodamientos manejan?</summary><p>Somos distribuidor autorizado de FAG, INA, SKF, Timken, Fersa, NKE, SNR, NTN, ISB, Translink, Link-Belt, NB, NBI, Optibelt, McGill, Martin y SEW-Eurodrive, y también surtimos NSK, Koyo, Torrington, Fafnir y Falk.</p></details></div></div></section>
 <section class="bod" id="cotizador" aria-labelledby="h-coti"><img src="img/29b9a0c4.webp" alt="" loading="lazy" decoding="async">
 <div class="w g">
 <div class="cz">
@@ -613,7 +651,7 @@
 <li><a href="https://wa.me/525611294121" target="_blank" rel="noopener">WhatsApp 56 1129 4121</a></li>
 <li><a href="tel:+525571293275">Tel. 55 7129 3275</a></li>
 <li><a href="mailto:Ventas_Dicom@distind.com.mx">Ventas_Dicom@distind.com.mx</a></li>
-<li class="tx2">Lunes a viernes, 8:00 a 18:00 h<br>Ciudad de México</li>
+<li class="tx2">Lunes a viernes, 8:00 a 18:00 h<br>Sábados, 8:00 a 13:00 h<br>Cañito 25, Col. San Diego, Coyoacán, Ciudad de México</li>
 <li class="qrf"><a href="mailto:Ventas_Dicom@distind.com.mx,dist.ind.com@gmail.com?subject=Solicitud%20de%20cotizaci%C3%B3n%20DICOM"><img src="img/qr-ventas.svg" width="112" height="112" alt=""><span>Escanea para escribirle a ventas</span></a></li></ul></div></div>
 <div class="fb">
 <p>© 2026 DICOM, Distribuciones Industriales COM. Desde 1998. <span class="up"></span></p>
@@ -630,7 +668,7 @@
 <h1 class="h1" id="h-priv" tabindex="-1">Cómo cuidamos tus datos.</h1>
 
 <h2>Quién es responsable</h2>
-<p>DICOM, Distribuciones Industriales COM, con domicilio en Ciudad de México, es responsable del uso y la protección de tus datos personales, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.</p>
+<p>DICOM, Distribuciones Industriales COM, con domicilio en Cañito 25, Col. San Diego, Coyoacán, Ciudad de México, es responsable del uso y la protección de tus datos personales, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.</p>
 
 <h2>Qué datos pedimos</h2>
 <ul>

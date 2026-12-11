@@ -191,7 +191,7 @@ function pedido(){
 function texto(d){
  var t=X.totales(),e=t.env,L=['Hola, quiero hacer este pedido desde la tienda en línea de DICOM.','','PIEZAS'];
  Object.keys(cart).forEach(function(k){var p=X.pieza(k),q=cart[k].q;L.push(q+' × '+X.marcaVis(p.marca)+' '+p.parte+' · '+$m(p.precio)+' c/u · '+$m(X.r2(p.precio*q))+' · '+(q<=p.cdmx?'en CDMX':'de otra sucursal'));});
- L.push('','Subtotal: '+$m(t.s),'Envío: '+(e.k==='cotizar'?'por cotizar':e.costo?$m(e.costo):'gratis'),'IVA 16 %: '+$m(t.i),(e.k==='cotizar'?'Total sin envío: ':'Total: ')+$m(t.t)+' MXN');
+ L.push('','Subtotal: '+$m(t.s),'Envío: '+(e.k==='cotizar'?'por cotizar':e.costo?$m(e.costo)+' (IVA incluido)':'gratis'),'IVA 16 %: '+$m(t.i),(e.k==='cotizar'?'Total sin envío: ':'Total: ')+$m(t.t)+' MXN');
  L.push('','CONTACTO','Nombre: '+d.cliente.nombre,'Correo: '+d.cliente.correo,'Teléfono: '+d.cliente.telefono);
  var r=d.direccion;L.push('','ENTREGA','Calle y número: '+r.calle,'Colonia: '+r.colonia,'Código postal: '+r.codigo_postal,'Ciudad o municipio: '+r.ciudad,'Estado: '+r.estado);if(r.referencias)L.push('Referencias: '+r.referencias);
  var f=d.factura;L.push('','FACTURA');if(f)L.push('RFC: '+f.rfc,'Nombre o razón social: '+f.razon_social,'Régimen fiscal: '+val('regimen'),'Uso del CFDI: '+val('uso'),'Código postal fiscal: '+f.codigo_postal);else L.push('No la necesito (público en general).');
