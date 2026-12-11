@@ -1,0 +1,13 @@
+# Encabezados de seguridad (Netlify y Cloudflare Pages; en Vercel van en vercel.json, con los mismos valores).
+# connect-src: https://API.TU-DOMINIO.com.mx es un marcador; cámbialo por el dominio real de la API (el de <meta name="dicom-api">).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://API.TU-DOMINIO.com.mx; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+
+/datos.json
+  Cache-Control: no-cache

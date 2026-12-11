@@ -128,18 +128,27 @@ X.V.pago=function(){
 /* ---------- gracias: regreso de Mercado Pago (aprobado, pendiente, rechazado) o pedido enviado a ventas ---------- */
 function mailto(txt){return 'mailto:'+X.CORREO+'?cc='+COPIA+'&subject='+encodeURIComponent('Pedido DICOM')+'&body='+encodeURIComponent(txt.replace(/\r?\n/g,'\r\n'));}
 function waUrl(txt){return X.WA+'?text='+encodeURIComponent(txt);}
+/* folio con la forma que da el servidor; cualquier otro texto de la dirección se descarta */
+function folioOk(f){return /^D-[2-9A-HJKMNP-Z]{8}$/.test(f||'');}
+/* el pedido en texto y el correo se leen una vez y se borran de sessionStorage (llevan datos personales);
+   quedan en memoria para repintar esta vista en la misma visita. Al recargar, la vista sigue sin ellos. */
+var grac={txt:'',c:''};
 X.V.gracias=function(p){
- var est=p.estado||'',f=p.f||ss('dicom-folio'),c=ss('dicom-correo'),ped=f?'<p><b>Pedido '+esc(f)+'</b></p>':'',
+ var t0=ss('dicom-pedido-txt'),c0=ss('dicom-correo');
+ if(t0)grac.txt=t0;if(c0)grac.c=c0;ss('dicom-pedido-txt',null);ss('dicom-correo',null);
+ /* f: solo el folio que guardamos al crear el pedido en esta ventana (con o sin él en la dirección); uno ajeno se trata como si no hubiera folio */
+ var est=/^(aprobado|pendiente|rechazado|enviado)$/.test(p.estado||'')?p.estado:'',sf=ss('dicom-folio'),
+  f=folioOk(sf)&&(!p.f||p.f===sf)?sf:'',c=grac.c,ped=f?'<p><b>Pedido '+esc(f)+'</b></p>':'',
   acc='<a class="lk" href="'+X.WA+'" target="_blank" rel="noopener">Dudas por WhatsApp</a>',h1,cuerpo;
  var a=function(t){return '<a class="bt" href="'+t[0]+'">'+t[1]+'</a>';};
  if(est==='enviado'){
-  var txt=ss('dicom-pedido-txt');
+  var txt=grac.txt;
   h1='Falta un paso: envía tu pedido.';
   cuerpo=txt?'<p>Abrimos tu correo con el pedido listo para Ventas DICOM. Revísalo y envíalo; si no se abrió, usa uno de estos botones.</p><p class="acc"><a class="bt" id="env-correo" href="'+esc(mailto(txt))+'">Enviar por correo</a><a class="lk" href="'+esc(waUrl(txt))+'" target="_blank" rel="noopener">Enviar por WhatsApp</a></p>'+
    '<h2 class="ok2">Qué sigue</h2><p>Ventas confirma que haya existencia de cada pieza y te manda la liga de pago de Mercado Pago'+(c?' a <b>'+esc(c)+'</b>':' a tu correo')+', el mismo día hábil. El pedido se aparta al acreditarse el pago.</p><p>Tu carrito sigue guardado en este navegador por si quieres cambiar algo.</p>'
    :'<p>No encontramos el pedido en esta ventana. Vuelve al carrito para enviarlo de nuevo.</p><p class="acc">'+a(['#/carrito','Ir al carrito'])+'</p>';
   if(txt)cuerpo+='<p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
- }else if(est==='aprobado'&&api()&&p.f&&p.f===ss('dicom-folio')){
+ }else if(est==='aprobado'&&api()&&p.f&&f){
   /* solo con el folio que guardamos al crear el pedido en esta ventana: la dirección sola no prueba el pago */
   X.vaciar();ss('dicom-folio',null);
   h1='Pago aprobado. Gracias por tu compra.';
@@ -150,10 +159,13 @@ X.V.gracias=function(p){
  }else if(est==='pendiente'){
   h1='Tu pago está pendiente.';
   cuerpo=ped+'<p>Mercado Pago todavía no acredita el pago. Si elegiste transferencia o efectivo, el pedido se libera en cuanto se acredite; te avisamos'+(c?' a <b>'+esc(c)+'</b>':' por correo')+'.</p><p>No hace falta que vuelvas a pedir: tu pedido ya está registrado.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
+ }else if(est==='rechazado'&&!(api()&&f)){
+  h1='No pudimos confirmar este pago.';
+  cuerpo='<p>Si intentaste pagar un pedido, escríbenos con tu folio y lo revisamos contigo.</p><p class="acc"><a class="lk" href="mailto:'+X.CORREO+'">'+X.CORREO+'</a>'+acc+'</p>';
  }else if(est==='rechazado'){
   h1='No se completó el pago.';
   cuerpo=ped+'<p>Mercado Pago no aprobó el cobro. No se te cobró nada y tu carrito sigue intacto. Puedes intentar con otra tarjeta o con otra forma de pago.</p><div class="avp" id="grac-av" role="alert"></div><p class="acc">'+
-   (api()&&f?'<button type="button" class="bt" data-repagar="'+esc(f)+'">Reintentar el pago</button>':a(['#/pago','Reintentar el pago']))+'<a class="lk" href="#/carrito">Revisar el carrito</a>'+acc+'</p>';
+   '<button type="button" class="bt" data-repagar="'+esc(f)+'">Reintentar el pago</button><a class="lk" href="#/carrito">Revisar el carrito</a>'+acc+'</p>';
  }else{
   h1='Recibimos tu pedido.';
   cuerpo=ped+'<p>Te escribimos'+(c?' a <b>'+esc(c)+'</b>':' a tu correo')+' para confirmarlo.</p><p class="acc">'+a(['#/','Volver al inicio'])+acc+'</p>';
@@ -205,8 +217,11 @@ function post(ruta,cuerpo){
   return r.json().catch(function(){return {};}).then(function(d){if(!r.ok){var e=new Error(d&&d.error||'');e.status=r.status;e.datos=d||{};throw e;}return d;});
  });
 }
+/* solo se sale a Mercado Pago: https y uno de sus dominios exactos */
+var MP=['www.mercadopago.com.mx','sandbox.mercadopago.com.mx','www.mercadopago.com','sandbox.mercadopago.com'];
+function ligaMP(u){try{var x=new URL(u);return x.protocol==='https:'&&MP.indexOf(x.hostname)>=0?x.href:'';}catch(e){return '';}}
 function aPago(folio){
- return post('/api/pagos/crear',{folio:folio}).then(function(d){if(typeof d.urlPago!=='string'||!/^https?:\/\//.test(d.urlPago))throw new Error('Respuesta sin liga de pago');location.assign(d.urlPago);});
+ return post('/api/pagos/crear',{folio:folio}).then(function(d){var u=typeof d.urlPago==='string'?ligaMP(d.urlPago):'';if(!u)throw new Error('Respuesta sin liga de pago');location.assign(u);});
 }
 function mensajeError(e){
  if(e.status===409&&e.datos&&Array.isArray(e.datos.renglones)&&e.datos.renglones.length){

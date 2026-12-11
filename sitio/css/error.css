@@ -1,0 +1,54 @@
+/* estilos de 404.html y error.html (páginas sueltas, sin el resto de la tienda) */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Schibsted Grotesk',Arial,sans-serif;background:#EEEBE4;color:#161512;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:2px solid #11754D;outline-offset:3px}
+h1,h2,p,ul,dl,dd{margin:0}
+.w{max-width:1440px;margin:0 auto;padding:0 64px}
+.hd{border-bottom:1px solid #161512}
+.hd .w{display:flex;align-items:center;min-height:76px}
+.lg{display:inline-flex;align-items:center;gap:12px;text-decoration:none;min-height:44px}
+.lg svg{width:40px;height:35px;flex:none}
+.lg b{display:block;font-weight:700;font-size:22px;line-height:1;letter-spacing:.1em}
+.lg small{display:block;font-size:10px;line-height:1;letter-spacing:.08em;margin-top:5px}
+main .w{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;padding-top:72px;padding-bottom:112px}
+.cab{grid-column:1/9}
+.cod{font-size:15px;font-weight:500;color:#57534B;border-top:1px solid #161512;padding-top:12px}
+h1{margin-top:28px;font-size:56px;font-weight:500;line-height:1.05;letter-spacing:-.02em;max-width:14em}
+.lead{margin-top:20px;max-width:34em}
+.bus{margin-top:40px;max-width:560px}
+.bus label{display:block;font-size:15px;font-weight:500;margin-bottom:8px}
+.row{display:flex}
+.bus input{flex:1;min-width:0;height:56px;padding:0 16px;border:1px solid #161512;border-right:0;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:18px}
+.bt{height:56px;padding:0 28px;border:0;border-radius:0;background:#11754D;color:#FFFFFF;font:inherit;font-weight:500;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.bt:hover{background:#0D5E3E}
+.bt2{background:transparent;color:#161512;border:1px solid #161512}
+.bt2:hover{background:#161512;color:#EEEBE4}
+.acc{margin-top:28px;display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;row-gap:8px}
+.lk{font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;display:inline-block;padding:10px 0;line-height:24px}
+.ct{grid-column:1/13;margin-top:72px}
+.ct h2{font-size:22px;font-weight:500;line-height:1.25;margin-bottom:20px}
+.ct dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}
+.ct div{border-top:1px solid #CFCAC0;padding:16px 0 20px}
+.ct dt{font-size:15px;color:#57534B}
+.ct dd{margin-top:4px;font-size:20px;font-weight:500;overflow-wrap:anywhere}
+.ct dd a{text-underline-offset:4px}
+.ft{background:#161512;color:#B8B3A8;font-size:14px}
+.ft .w{padding-top:28px;padding-bottom:28px}
+@media (max-width:900px){
+ .w{padding:0 20px}
+ .hd .w{min-height:64px}
+ main .w{padding-top:48px;padding-bottom:72px}
+ .cab{grid-column:1/13}
+ h1{font-size:40px}
+ .ct{margin-top:56px}
+ .ct dl{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:520px){
+ .lg small{display:none}
+ .lg{gap:8px}
+ .lg svg{width:34px;height:30px}
+ h1{font-size:34px}
+ .bt{padding:0 20px}
+}

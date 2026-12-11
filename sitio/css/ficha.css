@@ -98,6 +98,11 @@
 @keyframes cm-ban{to{stroke-dashoffset:-48}}
 @keyframes cm-rot{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
 @keyframes cm-pol{0%{transform:translateX(70px);opacity:0}15%{opacity:1}55%{transform:translateX(0)}100%{transform:translateX(56px);opacity:0}}
+/* cadena (14 dientes, radio 70) y seguidor de leva (excentricidad 20, leva 56, rodillo 22): antes se generaban en js/ficha.js */
+@keyframes cm-cat{to{transform:rotate(25.71deg)}}
+@keyframes cm-c1{to{transform:translateX(31.15px)}}
+@keyframes cm-c2{to{transform:translateX(-31.15px)}}
+@keyframes cm-seg{0%{transform:translateY(0px)}2.78%{transform:translateY(0.38px)}5.56%{transform:translateY(1.51px)}8.33%{transform:translateY(3.32px)}11.11%{transform:translateY(5.75px)}13.89%{transform:translateY(8.66px)}16.67%{transform:translateY(11.95px)}19.44%{transform:translateY(15.46px)}22.22%{transform:translateY(19.05px)}25%{transform:translateY(22.61px)}27.78%{transform:translateY(26px)}30.56%{transform:translateY(29.14px)}33.33%{transform:translateY(31.95px)}36.11%{transform:translateY(34.38px)}38.89%{transform:translateY(36.39px)}41.67%{transform:translateY(37.96px)}44.44%{transform:translateY(39.09px)}47.22%{transform:translateY(39.77px)}50%{transform:translateY(40px)}52.78%{transform:translateY(39.77px)}55.56%{transform:translateY(39.09px)}58.33%{transform:translateY(37.96px)}61.11%{transform:translateY(36.39px)}63.89%{transform:translateY(34.38px)}66.67%{transform:translateY(31.95px)}69.44%{transform:translateY(29.14px)}72.22%{transform:translateY(26px)}75%{transform:translateY(22.61px)}77.78%{transform:translateY(19.05px)}80.56%{transform:translateY(15.46px)}83.33%{transform:translateY(11.95px)}86.11%{transform:translateY(8.66px)}88.89%{transform:translateY(5.75px)}91.67%{transform:translateY(3.32px)}94.44%{transform:translateY(1.51px)}97.22%{transform:translateY(0.38px)}100%{transform:translateY(0px)}}
 
 @media (max-width:900px){.pg .cmo-c{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:520px){

@@ -1,7 +1,10 @@
 (function(){
 'use strict';
-/* regreso de Mercado Pago: /?f=FOLIO&estado=aprobado -> #/gracias?f=FOLIO&estado=aprobado */
-(function(){try{var q=new URLSearchParams(location.search),f=q.get('f'),e=q.get('estado');if(f&&/^(aprobado|pendiente|rechazado)$/.test(e||''))history.replaceState(null,'',location.pathname+'#/gracias?f='+encodeURIComponent(f)+'&estado='+e);}catch(x){}})();
+/* regreso de Mercado Pago: /?f=FOLIO&estado=aprobado -> #/gracias?f=FOLIO&estado=aprobado (un folio con otra forma se descarta);
+   búsqueda de 404.html y error.html: /?q=6205 -> #/buscar?q=6205 */
+(function(){try{var q=new URLSearchParams(location.search),f=q.get('f'),e=q.get('estado'),b=q.get('q');
+ if(/^(aprobado|pendiente|rechazado)$/.test(e||''))history.replaceState(null,'',location.pathname+'#/gracias?'+(/^D-[2-9A-HJKMNP-Z]{8}$/.test(f||'')?'f='+f+'&':'')+'estado='+e);
+ else if(b!=null&&!location.hash){b=b.trim();history.replaceState(null,'',location.pathname+(b?'#/buscar?q='+encodeURIComponent(b):''));}}catch(x){}})();
 /* Núcleo de la tienda: catálogo, búsqueda, listados, carrito y rutas.
    Las vistas de ficha (js/ficha.js) y de compra (js/compra.js) se registran en DICOM.V. */
 var pg=document.querySelector('.pg');
@@ -196,7 +199,8 @@ function porMedida(d,De,B){
 /* ---------- carrito ----------
    En memoria: {id: {q}}. Guardado: [{clave: número de parte, marca, q}], porque el índice cambia en cada actualización. */
 var cart={},GUARD='dicom-carrito';
-function leeGuardado(){try{var a=JSON.parse(localStorage.getItem(GUARD)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+/* lo guardado puede venir alterado: solo pasan renglones con clave y marca de texto y cantidad entera positiva */
+function leeGuardado(){try{var a=JSON.parse(localStorage.getItem(GUARD)||'[]');return Array.isArray(a)?a.filter(function(x){return !!x&&typeof x.clave==='string'&&typeof x.marca==='string'&&typeof x.q==='number'&&Number.isInteger(x.q)&&x.q>0;}):[];}catch(e){return [];}}
 function lista(){return Object.keys(cart).map(function(id){return {clave:CAT[id][0],marca:MARCAS[CAT[id][1]],q:cart[id].q};});}
 function resuelve(l){
  Object.keys(cart).forEach(function(k){delete cart[k];});

@@ -272,7 +272,6 @@ cadena:function(){
  for(k=-1;k<=8;k++){a=(k*dl-90)*Math.PI/180;arco.push([f2(cx+R*Math.cos(a)),f2(cy+R*Math.sin(a))]);}
  for(k=0;k<=12;k++){arr.push([f2(cx-k*p),cy-R]);aba.push([f2(cx-k*p),cy+R]);}
  return '<defs><clipPath id="cm-d"><rect x="'+cx+'" y="0" width="200" height="280"/></clipPath><clipPath id="cm-i"><rect x="0" y="0" width="'+cx+'" height="280"/></clipPath></defs>'+
- '<style>@keyframes cm-cat{to{transform:rotate('+f2(dl)+'deg)}}@keyframes cm-c1{to{transform:translateX('+p+'px)}}@keyframes cm-c2{to{transform:translateX(-'+p+'px)}}</style>'+
  '<g'+an('cm-cat',T,o,'linear infinite')+'>'+dien+circ(cx,cy,24)+circ(cx,cy,12,'s')+'<rect class="k" x="'+(cx-3)+'" y="'+(cy-16)+'" width="6" height="5"/></g>'+
  '<g clip-path="url(#cm-d)"><g'+an('cm-cat',T,o,'linear infinite')+'>'+eslabones(arco)+'</g></g>'+
  '<g clip-path="url(#cm-i)"><g'+an('cm-c1',T,0,'linear infinite')+'>'+eslabones(arr)+'</g><g'+an('cm-c2',T,0,'linear infinite')+'>'+eslabones(aba)+'</g></g>'+
@@ -311,11 +310,10 @@ rotula:function(){
  txt(40,272,'El perno se inclina además de girar');
 },
 seguidor:function(){
- var cx=220,cy=196,e=20,Rc=56,r=22,L=Rc+r,y0=cy-e-L,k='',s;
- for(s=0;s<=36;s++){var t=s*Math.PI/18,y=cy-e*Math.cos(t)-Math.sqrt(L*L-Math.pow(e*Math.sin(t),2));k+=f2(s*100/36)+'%{transform:translateY('+f2(y-y0)+'px)}';}
+ /* el carro sube y baja según la leva: sus fotogramas (cm-seg) están en css/ficha.css, calculados con estas medidas */
+ var cx=220,cy=196,e=20,Rc=56,r=22,L=Rc+r,y0=cy-e-L;
  var o=cx+'px '+cy+'px',ro=cx+'px '+y0+'px';
- return '<style>@keyframes cm-seg{'+k+'}</style>'+
- '<g'+an('cm-gir','4s',o,'linear infinite')+'>'+circ(cx,cy-e,Rc)+circ(cx,cy,10,'s')+'<rect class="k" x="'+(cx-3)+'" y="'+(cy-14)+'" width="6" height="5"/></g>'+
+ return '<g'+an('cm-gir','4s',o,'linear infinite')+'>'+circ(cx,cy-e,Rc)+circ(cx,cy,10,'s')+'<rect class="k" x="'+(cx-3)+'" y="'+(cy-14)+'" width="6" height="5"/></g>'+
  '<g'+an('cm-seg','4s',0,'linear infinite')+'><rect class="s" x="'+(cx-8)+'" y="'+(y0-112)+'" width="16" height="112"/>'+
  '<g'+an('cm-gir','2.2s',ro,'linear infinite reverse')+'>'+anillo(cx,y0,r,15)+enCirculo(cx,y0,12.6,12,2.2)+'<path class="g" d="M'+cx+' '+(y0-22)+'V'+(y0-15)+'"/></g>'+circ(cx,y0,9,'s')+'</g>'+
  '<rect class="c" x="180" y="30" width="32" height="30"/><rect class="c" x="228" y="30" width="32" height="30"/>'+
