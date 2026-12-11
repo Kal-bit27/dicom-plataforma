@@ -53,13 +53,26 @@
 .pg .bc a:hover{text-decoration:underline;text-underline-offset:4px;color:#161512}
 .pg .bc span[aria-current]{color:#161512;min-height:44px;display:inline-flex;align-items:center}
 .pg .h1{font-size:44px;font-weight:500;line-height:1.05;letter-spacing:-.025em;font-variant-numeric:lining-nums;overflow-wrap:anywhere}
-.pg .demo{grid-column:1/13;font-size:14px;color:#57534B;border:1px dashed #8C877D;padding:10px 14px}
 
 /* resultados */
 .pg .fl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 .pg .fl button{height:44px;padding:0 14px;border:1px solid #8C877D;border-radius:0;background:transparent;color:#161512;font:inherit;font-size:15px;cursor:pointer}
 .pg .fl button[aria-pressed="true"]{background:#161512;border-color:#161512;color:#EEEBE4}
 .pg .fl button:hover{border-color:#161512}
+.pg .fl{flex-direction:column;gap:6px}
+.pg .fl .fll{font-size:13px;font-weight:700;letter-spacing:.04em;color:#57534B}
+.pg .fl .flb{display:flex;flex-wrap:wrap;gap:8px}
+.pg .fl .flm{display:contents}
+.pg .fl .flx{border-style:dashed;color:#57534B}
+.pg .fl+.fl{margin-top:-6px}
+.pg .vmn{margin-top:20px;font-size:14px;color:#57534B}
+.pg .vmn+.vm{margin-top:10px}
+.pg .pc .de{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.pg .pr.cz{font-size:17px;color:#57534B}
+.pg .pi .pr.cz{font-size:24px;color:#161512}
+.pg .pc .wz{font-size:14px;padding:6px 0;min-height:44px}
+.pg .buy.cz{align-items:center;column-gap:24px}
+.pg .sp .dts li+li{margin-top:4px}
 .pg .pd.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pg .pc h3 a{text-decoration:none}
 .pg .pc h3 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
@@ -219,6 +232,10 @@
 }
 @media (max-width:520px){
 /* celular: productos y marcas siempre en 2 columnas */
+.pg .pv .sc,.pg .fl,.pg .fl .flb{min-width:0;max-width:100%}
+.pg .fl .flb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.pg .fl .flb::-webkit-scrollbar{display:none}
+.pg .fl button{flex:none}
 .pg .mcs,.pg .pd,.pg .pd.r3,.pg .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pg .mc .lgo{height:84px;padding:18px 16px}
 .pg .mc .mi{padding:10px 12px 4px}
