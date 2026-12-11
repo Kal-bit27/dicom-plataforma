@@ -85,7 +85,7 @@ const redondear = (n: number, decimales: number) => Number(n.toFixed(decimales))
 const medidaValida = (m: Medidas | null | undefined): m is Medidas =>
   !!m && [m.d, m.D, m.B].every((x) => Number.isFinite(x) && x > 0) && m.D > m.d;
 
-function medidasDe(p: ProductoDibsa, grupo: Grupo, opciones: OpcionesExportar): Medidas {
+export function medidasDe(p: ProductoDibsa, grupo: Grupo, opciones: Pick<OpcionesExportar, 'medidas'>): Medidas {
   const propias = { d: p.medidas?.agujeroMm ?? 0, D: p.medidas?.exteriorMm ?? 0, B: p.medidas?.anchoMm ?? 0 };
   if (propias.d && propias.D && propias.B) return propias;
   if (grupo in RELLENO_POR_GRUPO && opciones.medidas) {

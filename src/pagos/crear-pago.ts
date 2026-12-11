@@ -1,6 +1,7 @@
 // POST /api/pagos/crear con {"folio": "..."}: crea la preferencia de Mercado
 // Pago y devuelve {"urlPago": "..."}. Los montos salen siempre del pedido
 // guardado, nunca de lo que mande el navegador.
+import { conCors } from '../pedidos/cors.ts';
 import type { ConfiguracionPagos } from './configuracion-pagos.ts';
 import { crearPreferencia } from './mercadopago.ts';
 import type { RepositorioPedidos } from './pedidos.ts';
@@ -13,7 +14,12 @@ export interface DependenciasCrearPago {
 
 const error = (status: number, mensaje: string) => Response.json({ error: mensaje }, { status });
 
-export async function manejarCrearPago(request: Request, deps: DependenciasCrearPago): Promise<Response> {
+// La pagina puede vivir en otro dominio: CORS solo para el origen de URL_SITIO.
+export function manejarCrearPago(request: Request, deps: DependenciasCrearPago): Promise<Response> {
+  return conCors(request, deps.config.urlSitio, () => crearPago(request, deps));
+}
+
+async function crearPago(request: Request, deps: DependenciasCrearPago): Promise<Response> {
   if (request.method !== 'POST') return error(405, 'Método no permitido');
   let folio: unknown;
   try {

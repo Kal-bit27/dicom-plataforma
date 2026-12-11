@@ -1,0 +1,80 @@
+// Catalogo que consulta el servidor al crear un pedido: precio de venta, costo,
+// existencia, peso y si la pieza solo se cotiza. Se arma con las mismas reglas
+// que el exportador de la pagina (src/catalogo/exportar.ts), asi que el
+// servidor nunca vende algo que la pagina no muestra con precio, ni a otro precio.
+
+import { clasificar, medidasDe, pesoAproximadoKg, soloCotizar, type Medidas } from '../catalogo/exportar.ts';
+import { aplicarExistenciaIsb, importarDibsa, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
+import { calcularPrecio, normalizarMarca } from '../nucleo/precios.ts';
+
+export interface ProductoServidor {
+  numeroDeParte: string;
+  marca: string;
+  precioVenta: number;       // al cliente, sin IVA (0 si solo se cotiza)
+  costo: number;             // interno: lo que paga DICOM, sin IVA
+  existenciaTotal: number;   // suma de sucursales (ISB: inventario propio)
+  pesoKg: number | null;     // null = no se conoce
+  soloCotizar: boolean;
+}
+
+export interface CatalogoServidor {
+  buscar(numeroDeParte: string, marca: string): ProductoServidor | null;
+}
+
+export interface OpcionesCatalogoServidor {
+  // Medidas ISO por numero de parte (las mismas que usa el exportador).
+  medidas?: (numeroDeParte: string) => Medidas | null;
+}
+
+const llave = (numeroDeParte: string, marca: string) =>
+  `${normalizarMarca(marca)}|${numeroDeParte.trim().toUpperCase()}`;
+
+export class CatalogoEnMemoria implements CatalogoServidor {
+  private porLlave = new Map<string, ProductoServidor>();
+
+  constructor(productos: ProductoServidor[]) {
+    for (const p of productos) {
+      const k = llave(p.numeroDeParte, p.marca);
+      if (!this.porLlave.has(k)) this.porLlave.set(k, p);
+    }
+  }
+
+  get tamano(): number { return this.porLlave.size; }
+
+  buscar(numeroDeParte: string, marca: string): ProductoServidor | null {
+    return this.porLlave.get(llave(numeroDeParte, marca)) ?? null;
+  }
+}
+
+// Productos ya importados (y con la existencia de ISB aplicada) -> catalogo.
+// Lo que no se publica en la pagina no se puede comprar: no entra.
+export function catalogoDesdeProductos(
+  productos: ProductoDibsa[], opciones: OpcionesCatalogoServidor = {},
+): CatalogoEnMemoria {
+  const piezas = productos.filter((p) => p.publicar === true).map((p): ProductoServidor => {
+    const { grupo } = clasificar(p);
+    const cot = soloCotizar(p, grupo);
+    const precio = cot ? null : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca });
+    const kg = pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo);
+    return {
+      numeroDeParte: p.numeroDeParte,
+      marca: p.marca,
+      precioVenta: precio?.precioVenta ?? 0,
+      costo: precio?.costo ?? 0,
+      existenciaTotal: p.existenciaTotal,
+      pesoKg: kg > 0 ? kg : null,
+      soloCotizar: cot,
+    };
+  });
+  return new CatalogoEnMemoria(piezas);
+}
+
+// Archivo de DIBSA (y opcionalmente el de ISB) -> catalogo, igual que
+// src/catalogo/exportar-cli.ts.
+export function catalogoDesdeCsv(
+  textoDibsa: string, textoIsb: string | null = null, opciones: OpcionesCatalogoServidor = {},
+): CatalogoEnMemoria {
+  let { productos } = importarDibsa(textoDibsa);
+  if (textoIsb) productos = aplicarExistenciaIsb(productos, textoIsb).productos;
+  return catalogoDesdeProductos(productos, opciones);
+}

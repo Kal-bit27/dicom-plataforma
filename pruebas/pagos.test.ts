@@ -18,7 +18,8 @@ const config = leerConfiguracionPagos({
 const pedidoBase = (cambios: Partial<Pedido> = {}): Pedido => ({
   folio: 'PRUEBA-0001', nombre: 'Juan Pérez', correo: 'juan@example.com', telefono: '5512345678',
   direccion_envio: { calle: 'Av. Uno 1', colonia: 'Centro', ciudad: 'CDMX', estado: 'CDMX', codigo_postal: '06000' },
-  estado: 'PENDIENTE_DE_PAGO', subtotal: 300, iva: 48, total: 348, costo_total: 250, utilidad: 50,
+  estado: 'PENDIENTE_DE_PAGO', subtotal: 300, envio: 0, envio_por_cotizar: false, iva: 48, total: 348,
+  costo_total: 250, utilidad: 50, factura: null,
   pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
   renglones: [{ numero_de_parte: '6205-2RSR', marca: 'FAG', cantidad: 2, precio_unitario: 150 }],
   ...cambios,
@@ -149,6 +150,33 @@ test('preferencia: si el IVA por pieza no cuadra con el total, un solo articulo 
   await crearPreferencia(pedido, config, fn);
   const cuerpo = JSON.parse(String(llamadas[0].init?.body));
   assert.deepEqual(cuerpo.items, [{ id: 'P-2', title: 'Pedido P-2', quantity: 1, unit_price: 5.97, currency_id: 'MXN' }]);
+});
+
+test('preferencia: con envio, concepto "Envío" aparte y la suma es exactamente el total', async () => {
+  // 2 x 150 = 300 + envio 199 = 499 + IVA 79.84 = 578.84; por pieza 174 x 2 + 230.84 = 578.84
+  const pedido = pedidoBase({ envio: 199, iva: 79.84, total: 578.84 });
+  const { fn, llamadas } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ id: 'p', init_point: 'u' }) });
+  await crearPreferencia(pedido, config, fn);
+  const items = JSON.parse(String(llamadas[0].init?.body)).items;
+  assert.deepEqual(items, [
+    { id: '6205-2RSR', title: 'FAG 6205-2RSR', quantity: 2, unit_price: 174, currency_id: 'MXN' },
+    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 230.84, currency_id: 'MXN' },
+  ]);
+});
+
+test('preferencia: con envio y el IVA por pieza descuadrado, piezas juntas + "Envío" por el total exacto', async () => {
+  // 5 x 1.03 = 5.15 + 199 = 204.15 + IVA 32.66 = 236.81; por pieza daria 5.95 + 230.84 = 236.79
+  const pedido = pedidoBase({
+    folio: 'P-3', subtotal: 5.15, envio: 199, iva: 32.66, total: 236.81,
+    renglones: [{ numero_de_parte: 'X1', marca: 'SKF', cantidad: 5, precio_unitario: 1.03 }],
+  });
+  const { fn, llamadas } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ id: 'p', init_point: 'u' }) });
+  await crearPreferencia(pedido, config, fn);
+  const items = JSON.parse(String(llamadas[0].init?.body)).items;
+  assert.deepEqual(items, [
+    { id: 'P-3', title: 'Pedido P-3', quantity: 1, unit_price: 5.97, currency_id: 'MXN' },
+    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 230.84, currency_id: 'MXN' },
+  ]);
 });
 
 test('preferencia: error de Mercado Pago con estado y mensaje', async () => {
@@ -464,4 +492,52 @@ test('enviar correo: llama a Resend con remitente, destinatario y textos', async
   });
   const falla = fetchFalso({ 'https://api.resend.com/': () => Response.json({ message: 'dominio no verificado' }, { status: 403 }) });
   await assert.rejects(enviarCorreo({ para: 'a@b.c', asunto: 'x', html: '', texto: '' }, config, falla.fn), /HTTP 403.*dominio/);
+});
+
+test('enviar correo: CORREO_PEDIDOS con varios buzones separados por comas', async () => {
+  const { fn, llamadas } = fetchFalso({ 'https://api.resend.com/emails': () => Response.json({ id: 'e1' }) });
+  await enviarCorreo({
+    para: 'Ventas_Dicom@distind.com.mx, dist.ind.com@gmail.com,covarrubias@distind.com.mx,', asunto: 'x', html: '', texto: '',
+  }, config, fn);
+  assert.deepEqual(JSON.parse(String(llamadas[0].init?.body)).to,
+    ['Ventas_Dicom@distind.com.mx', 'dist.ind.com@gmail.com', 'covarrubias@distind.com.mx']);
+});
+
+test('correos: renglon de envio cobrado, gratis o por cotizar', () => {
+  const cobrado = correoConfirmacionCliente(pedidoBase({ envio: 199, iva: 79.84, total: 578.84 }));
+  assert.match(cobrado.texto, /Envío: \$199\.00/);
+  assert.match(cobrado.html, /Envío: \$199\.00/);
+  assert.match(cobrado.texto, /Total: \$578\.84/);
+  assert.match(correoConfirmacionCliente(pedidoBase()).texto, /Envío: gratis/);
+  const cotizar = correoConfirmacionCliente(pedidoBase({ envio_por_cotizar: true }));
+  for (const t of [cotizar.texto, cotizar.html]) assert.match(t, /Envío por cotizar: un asesor te confirma el costo/);
+});
+
+test('correo interno: datos de factura cuando el cliente la pidio', async () => {
+  const pago = await consultarPago('777', config, fetchFalso({ 'https://api.mercadopago.com/': () => Response.json(pagoMp()) }).fn);
+  const con = correoAvisoPedidoPagado(pedidoBase({
+    factura: { rfc: 'DIC010101AB1', razon_social: 'Distribuidora & Cía', regimen: '601', uso_cfdi: 'G03', codigo_postal: '06000' },
+  }), pago);
+  for (const dato of ['DIC010101AB1', 'Distribuidora & Cía', '601', 'G03']) assert.ok(con.texto.includes(dato), dato);
+  assert.match(con.html, /Distribuidora &amp; Cía/);
+  assert.match(correoAvisoPedidoPagado(pedidoBase(), pago).texto, /No pidió factura/);
+});
+
+test('crear pago: CORS solo para el origen de URL_SITIO', async () => {
+  const { fn } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ id: 'p', init_point: 'https://mp/pagar' }) });
+  const deps = { config, repositorio: new RepositorioEnMemoria([pedidoBase()]), fetchFn: fn };
+  const previa = await manejarCrearPago(new Request('https://api.dicom.mx/api/pagos/crear', {
+    method: 'OPTIONS', headers: { origin: 'https://dicom.mx', 'access-control-request-method': 'POST' },
+  }), deps);
+  assert.equal(previa.status, 204);
+  assert.equal(previa.headers.get('access-control-allow-origin'), 'https://dicom.mx');
+  assert.match(previa.headers.get('access-control-allow-methods') ?? '', /POST/);
+  const conOrigen = (origin: string) => new Request('https://api.dicom.mx/api/pagos/crear', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ folio: 'PRUEBA-0001' }),
+  });
+  const ok = await manejarCrearPago(conOrigen('https://dicom.mx'), deps);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://dicom.mx');
+  const ajeno = await manejarCrearPago(conOrigen('https://otro.com'), deps);
+  assert.equal(ajeno.headers.get('access-control-allow-origin'), null);
 });

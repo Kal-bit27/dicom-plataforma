@@ -6,14 +6,32 @@ Esta guía es para ti, Kal. Son los pasos que solo tú puedes hacer, porque pide
 
 ## Cómo funciona el cobro (en sencillo)
 
-1. El cliente arma su carrito y da clic en **Pagar**.
-2. La tienda le pide a Mercado Pago una "liga de pago" con el total del pedido (con IVA, en pesos). La liga dura 48 horas.
+1. El cliente arma su carrito, llena sus datos y da clic en **Pagar**.
+2. La tienda guarda el pedido con su folio (por ejemplo `D-7KQ2M9XA`) y le pide a Mercado Pago una "liga de pago" con el total del pedido (piezas + envío + IVA, en pesos). La liga dura 48 horas.
 3. El cliente paga en la pantalla segura de Mercado Pago (tarjeta de crédito o débito, y lo que tengas activado: OXXO, transferencia, etc.). Los datos de la tarjeta nunca pasan por nuestra página.
 4. Mercado Pago avisa a la tienda en automático (esto se llama **webhook**). La tienda comprueba directamente con Mercado Pago que el pago esté aprobado y que el monto sea exacto.
-5. Si todo cuadra: el pedido se marca **PAGADO**, te llega un correo con el pedido (incluye tu costo y utilidad, solo para ti) y al cliente le llega su confirmación.
+5. Si todo cuadra: el pedido se marca **PAGADO**, te llega un correo con el pedido (incluye tu costo, tu utilidad y los datos de factura, solo para ti) y al cliente le llega su confirmación.
 6. Si alguien paga dos veces el mismo pedido, te llega una alerta para que hagas el reembolso.
 
 La factura (CFDI) la emite DICOM; Mercado Pago solo cobra. Nunca se menciona a DIBSA al cliente.
+
+## Cómo se conecta la página
+
+1. Cuando el cliente da clic en **Pagar**, la página manda al servidor sus datos (nombre, correo, teléfono, dirección y, si la pidió, los datos de factura) y la lista de piezas con su cantidad. **No manda precios.**
+2. El servidor revisa cada pieza en el catálogo vigente (el mismo archivo de DIBSA e ISB que alimenta la página):
+   - Si una pieza ya no existe, ya no tiene existencia suficiente o es de "solo cotizar", no crea el pedido y la página le dice al cliente qué pieza revisar.
+   - Si todo está bien, calcula él mismo los montos: subtotal (precio de venta × cantidad), envío ($199, gratis desde $2,000 antes de IVA; si alguna pieza pesa más de 30 kg el envío queda **por cotizar** y un asesor confirma el costo), IVA del 16 % sobre subtotal + envío, y total.
+3. El servidor guarda el pedido como **pendiente de pago** y regresa el folio; enseguida la página pide la liga de pago de ese folio y manda al cliente a Mercado Pago.
+
+Para conectarla solo hay que poner la dirección del servidor en la página, en esta línea de `sitio/index.html`:
+
+```html
+<meta name="dicom-api" content="https://DIRECCION-DEL-SERVIDOR">
+```
+
+- La dirección va sin `/` al final, por ejemplo `https://api.tu-dominio.mx`.
+- Mientras la línea esté vacía (`content=""`), la página no cobra en línea: manda el pedido a ventas por correo o WhatsApp. En cuanto se pone la dirección del servidor, empieza a cobrar con Mercado Pago.
+- En el servidor, `URL_SITIO` debe ser la dirección de la página (por ejemplo `https://tu-dominio.mx`): es la única que puede crear pedidos y pedir ligas de pago, y a ella regresa Mercado Pago al cliente después de pagar.
 
 ## Paso 1. Crear la aplicación
 
@@ -53,9 +71,15 @@ Esto es lo que permite que el pago se compruebe solo.
 3. En **Eventos**, marca solo **Pagos**.
 4. Da clic en **Guardar**. Aparecerá una **clave secreta**. Revélala y guárdala en tu gestor de contraseñas como `MP_WEBHOOK_SECRET`.
 
-## Paso 5. Correo donde recibirás los pedidos
+## Paso 5. Correos donde recibirás los pedidos
 
-Necesito que me digas a qué correo quieres que lleguen los avisos de pedidos pagados (por ejemplo `pedidos@tu-dominio.mx`). Ese dato sí lo puedes escribir en el chat, no es secreto.
+Los avisos de pedido pagado llegan a estos tres correos:
+
+- `Ventas_Dicom@distind.com.mx`
+- `dist.ind.com@gmail.com`
+- `covarrubias@distind.com.mx`
+
+Se capturan juntos, separados por comas, en la variable `CORREO_PEDIDOS`. Para agregar o quitar uno, solo se edita esa lista (no es un dato secreto).
 
 Para mandar correos desde la tienda usaremos **Resend** (tiene plan gratuito, suficiente para empezar):
 
@@ -80,7 +104,7 @@ Cuando la página esté publicada (plan: Vercel), en el panel del proyecto, en *
 | `MP_ACCESS_TOKEN` | Access Token de Mercado Pago (primero el de prueba, luego el de producción) |
 | `MP_WEBHOOK_SECRET` | Clave secreta del webhook |
 | `URL_SITIO` | Dirección de la tienda, por ejemplo `https://tu-dominio.mx` |
-| `CORREO_PEDIDOS` | Correo donde recibes los pedidos |
+| `CORREO_PEDIDOS` | Correos donde recibes los pedidos, separados por comas: `Ventas_Dicom@distind.com.mx,dist.ind.com@gmail.com,covarrubias@distind.com.mx` |
 | `RESEND_API_KEY` | Clave de Resend |
 | `CORREO_REMITENTE` | Correo desde el que sale todo, por ejemplo `ventas@tu-dominio.mx` |
 

@@ -53,27 +53,35 @@ async function errorDeMercadoPago(r: Response, accion: string): Promise<ErrorMer
 
 // Articulos que se mandan a Mercado Pago, cobrando el IVA incluido.
 // Mercado Pago cobra suma(unit_price x quantity). El total del pedido se
-// calcula con el IVA sobre el subtotal (utilidadDePedido), asi que redondear el
-// IVA por pieza puede dar unos centavos de diferencia. En ese caso se manda un
-// solo articulo "Pedido FOLIO" por el total exacto: nunca se cobra distinto del
-// total guardado.
+// calcula con el IVA sobre subtotal + envio, asi que redondear el IVA por pieza
+// puede dar unos centavos de diferencia. En ese caso las piezas se juntan en un
+// solo articulo "Pedido FOLIO" por lo que falta para el total exacto: nunca se
+// cobra distinto del total guardado. Si hay envio, siempre va como concepto
+// "Envío" aparte.
 export function articulosDePreferencia(pedido: Pedido): ArticuloPreferencia[] {
-  const articulos: ArticuloPreferencia[] = pedido.renglones.map((r) => ({
+  const total = redondear(pedido.total);
+  const envio: ArticuloPreferencia[] = pedido.envio > 0
+    ? [{ id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: redondear(pedido.envio * (1 + IVA)), currency_id: 'MXN' }]
+    : [];
+  const piezas: ArticuloPreferencia[] = pedido.renglones.map((r) => ({
     id: r.numero_de_parte,
     title: `${r.marca} ${r.numero_de_parte}`,
     quantity: r.cantidad,
     unit_price: redondear(r.precio_unitario * (1 + IVA)),
     currency_id: 'MXN',
   }));
-  const suma = redondear(articulos.reduce((s, a) => s + a.unit_price * a.quantity, 0));
-  if (articulos.length > 0 && suma === redondear(pedido.total)) return articulos;
-  return [{
+  const suma = (articulos: ArticuloPreferencia[]) =>
+    redondear(articulos.reduce((s, a) => s + a.unit_price * a.quantity, 0));
+  if (piezas.length > 0 && suma([...piezas, ...envio]) === total) return [...piezas, ...envio];
+  const juntas: ArticuloPreferencia[] = [{
     id: pedido.folio,
     title: `Pedido ${pedido.folio}`,
     quantity: 1,
-    unit_price: redondear(pedido.total),
+    unit_price: redondear(total - suma(envio)),
     currency_id: 'MXN',
   }];
+  if (envio.length > 0 && juntas[0].unit_price > 0 && suma([...juntas, ...envio]) === total) return [...juntas, ...envio];
+  return [{ ...juntas[0], unit_price: total }];
 }
 
 // Vigencia de la liga de pago: pasado ese tiempo ya no se puede pagar el pedido.

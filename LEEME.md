@@ -13,6 +13,10 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | `db/esquema.sql` | Estructura de la base de datos (PostgreSQL / Supabase), con bitácora de inventario |
 | `.github/workflows/actualizar-dibsa.yml` | Actualización automática del catálogo desde DIBSA (ver abajo) |
 | `pruebas/nucleo.test.ts` | Pruebas automáticas de todas las reglas |
+| `src/pedidos/crear-pedido.ts` | `POST /api/pedidos`: la página manda cliente, dirección, factura y piezas; el servidor revisa existencia y calcula subtotal, envío, IVA y total con el catálogo vigente (el navegador nunca manda precios) |
+| `src/pedidos/catalogo-servidor.ts` | Catálogo del servidor (precio, costo, existencia, peso, solo cotizar) armado con las mismas reglas que el catálogo de la página |
+| `src/pedidos/cors.ts` | Permite que la página llame a la API desde otro dominio (solo el de `URL_SITIO`) |
+| `pruebas/pedidos.test.ts` | Pruebas de la creación de pedidos: montos, envío, errores y CORS |
 | `src/pagos/configuracion-pagos.ts` | Lee las variables de entorno del cobro y los correos (ver `.env.ejemplo`) |
 | `src/pagos/mercadopago.ts` | Mercado Pago Checkout Pro: crea la liga de pago (total con IVA, MXN), consulta pagos y valida la firma de las notificaciones |
 | `src/pagos/crear-pago.ts` | `POST /api/pagos/crear`: liga de pago de un pedido pendiente, con el total guardado |
@@ -20,7 +24,7 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | `src/pagos/webhook.ts` | `POST /api/pagos/webhook`: confirma el pago con Mercado Pago, marca el pedido pagado y manda los correos |
 | `src/pagos/correo.ts` | Correos con Resend: aviso interno de pedido pagado (con utilidad) y confirmación al cliente |
 | `src/pagos/pedidos.ts` | Pedido y repositorio en memoria (la base de datos llega con Supabase) |
-| `src/pagos/servidor-prueba.ts` | Servidor local con un pedido de ejemplo para probar un pago en el entorno de pruebas |
+| `src/pagos/servidor-prueba.ts` | Servidor local para crear pedidos y probar un pago en el entorno de pruebas |
 | `pruebas/pagos.test.ts` | Pruebas del cobro, sin conexión a internet |
 
 ## Actualización automática desde DIBSA
@@ -43,11 +47,13 @@ npm run importar -- ruta/al/stock.csv
 
 Pago de prueba: copiar `.env.ejemplo` a `.env`, llenarlo con credenciales de prueba de Mercado Pago y correr `npm run pagos:prueba` (abre `http://localhost:3000/pedido/PRUEBA-0001`). Para recibir notificaciones, `URL_SITIO` debe ser una dirección pública que llegue a ese puerto.
 
+Pedido de prueba: con el servidor corriendo, `POST http://localhost:3000/api/pedidos` crea un pedido y regresa su folio y montos; luego `/pedido/FOLIO` lo cobra. El catálogo sale del `stock.csv` indicado en `STOCK_CSV` (y `STOCK_ISB_CSV`); sin ellos usa un catálogo mínimo de ejemplo (6205-2RS SKF, 6305-2Z FAG, UCP205-16 SKF, 23240-E1-K FAG de más de 30 kg y una polea Martin que solo se cotiza).
+
 Requiere Node 22.18 o superior. No hay dependencias que instalar.
 
 ## Pendiente de definir por DICOM
 
-- Correo para avisos de pedido y solicitudes.
+- Correo para solicitudes ("Consultar tiempo de entrega"). Los avisos de pedido pagado van a Ventas_Dicom@distind.com.mx, dist.ind.com@gmail.com y covarrubias@distind.com.mx (`CORREO_PEDIDOS`).
 - Repositorio de GitHub, dominio y cuentas (Vercel, Supabase, Mercado Pago, PAC).
 
 ## Nomenclatura (2026-11-15)

@@ -15,11 +15,21 @@ export interface DireccionEnvio {
   referencias?: string;
 }
 
+// Columna jsonb `factura`: datos para el CFDI, solo si el cliente pidio factura.
+export interface DatosFactura {
+  rfc: string;
+  razon_social: string;
+  regimen: string | null;     // regimen fiscal (clave del SAT)
+  uso_cfdi: string | null;
+  codigo_postal: string;      // del domicilio fiscal
+}
+
 export interface RenglonPedido {
   numero_de_parte: string;
   marca: string;
   cantidad: number;
   precio_unitario: number;    // al cliente, sin IVA
+  costo_unitario?: number;    // interno
 }
 
 export interface Pedido {
@@ -29,11 +39,14 @@ export interface Pedido {
   telefono: string | null;
   direccion_envio: DireccionEnvio;
   estado: EstadoPedido;
-  subtotal: number;
-  iva: number;
-  total: number;              // con IVA: lo que se cobra
+  subtotal: number;           // piezas, sin IVA
+  envio: number;              // sin IVA; 0 si es gratis o si se cotiza aparte
+  envio_por_cotizar: boolean; // alguna pieza pesa mas del tope: un asesor confirma el envio
+  iva: number;                // sobre subtotal + envio
+  total: number;              // subtotal + envio + IVA: lo que se cobra
   costo_total: number;        // interno
-  utilidad: number | null;    // interno
+  utilidad: number | null;    // interno: subtotal - costo_total (el envio no es ganancia)
+  factura: DatosFactura | null;
   pago_id: string | null;     // identificador del pago en Mercado Pago
   pago_estado: string | null; // ultimo estado reportado por Mercado Pago
   pago_neto: number | null;   // interno: lo que deposita Mercado Pago tras comisiones
@@ -51,6 +64,9 @@ export interface DatosPago {
 
 export interface RepositorioPedidos {
   buscarPorFolio(folio: string): Promise<Pedido | null>;
+  // Guarda un pedido nuevo. Devuelve false si el folio ya existe, para generar
+  // otro. En Supabase: `insert ... on conflict (folio) do nothing`.
+  crear(pedido: Pedido): Promise<boolean>;
   // Pasa el pedido de PENDIENTE_DE_PAGO a PAGADO. Devuelve false si el pedido
   // no estaba pendiente (ya pagado o cancelado), para que dos notificaciones
   // simultaneas no manden dos veces los correos. En Supabase debe ser un
@@ -70,6 +86,12 @@ export class RepositorioEnMemoria implements RepositorioPedidos {
   async buscarPorFolio(folio: string): Promise<Pedido | null> {
     const p = this.pedidos.get(folio);
     return p ? structuredClone(p) : null;
+  }
+
+  async crear(pedido: Pedido): Promise<boolean> {
+    if (this.pedidos.has(pedido.folio)) return false;
+    this.pedidos.set(pedido.folio, structuredClone(pedido));
+    return true;
   }
 
   async marcarPagado(folio: string, datos: DatosPago): Promise<boolean> {

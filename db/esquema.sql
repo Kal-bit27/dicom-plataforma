@@ -157,13 +157,16 @@ create table pedidos (
   direccion_envio  jsonb not null,
   estado           text not null default 'PENDIENTE_DE_PAGO'
                    check (estado in ('PENDIENTE_DE_PAGO', 'PAGADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO')),
-  subtotal         numeric(12,2) not null,
-  iva              numeric(12,2) not null,
-  total            numeric(12,2) not null,
+  subtotal         numeric(12,2) not null,              -- piezas, sin IVA
+  envio            numeric(12,2) not null default 0,    -- cobrado al cliente, sin IVA (0 = gratis o por cotizar)
+  envio_por_cotizar boolean not null default false,     -- pieza de mas de 30 kg: un asesor confirma el envio
+  iva              numeric(12,2) not null,              -- sobre subtotal + envio
+  total            numeric(12,2) not null,              -- subtotal + envio + iva: lo que se cobra
   costo_total      numeric(12,2) not null,              -- interno
   envio_estimado   numeric(12,2) not null default 0,    -- interno
   comision_cobro   numeric(12,2) not null default 0,    -- interno
-  utilidad         numeric(12,2),                       -- interno
+  utilidad         numeric(12,2),                       -- interno: subtotal - costo_total (sin envio)
+  factura          jsonb,                               -- {rfc, razon_social, regimen, uso_cfdi, codigo_postal}; null = sin factura
   pago_id          text,                                -- identificador en Mercado Pago
   pago_estado      text,                                -- ultimo estado del pago en Mercado Pago
   pago_neto        numeric(12,2),                       -- interno: neto recibido de Mercado Pago

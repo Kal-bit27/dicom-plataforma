@@ -1,17 +1,26 @@
-// Servidor de prueba para cobrar un pedido de ejemplo con Mercado Pago (sandbox).
+// Servidor de prueba para crear pedidos y cobrarlos con Mercado Pago (sandbox).
 // Uso: npm run pagos:prueba   (lee .env si existe: node --env-file-if-exists=.env)
 //
 // Rutas:
 //   GET  /pedido/:folio       estado del pedido y boton "Pagar con Mercado Pago"
+//   POST /api/pedidos         carrito -> {"folio", "subtotal", "envio", "iva", "total"}
 //   POST /api/pagos/crear     {"folio"} -> {"urlPago"}
 //   POST /api/pagos/webhook   notificaciones de Mercado Pago
+//
+// Catalogo para /api/pedidos: el stock.csv de DIBSA indicado en STOCK_CSV (y el
+// de ISB en STOCK_ISB_CSV, opcional). Sin STOCK_CSV se usa un catalogo minimo
+// de ejemplo (CATALOGO_EJEMPLO, abajo).
 //
 // Para que lleguen las notificaciones, URL_SITIO debe ser una direccion publica
 // (por ejemplo un tunel hacia este puerto) y la clave secreta del webhook debe
 // ir en MP_WEBHOOK_SECRET. Los datos viven en memoria: se pierden al reiniciar.
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { medidasIso } from '../catalogo/medidas-iso.ts';
+import { catalogoDesdeCsv, type CatalogoEnMemoria } from '../pedidos/catalogo-servidor.ts';
+import { manejarCrearPedido } from '../pedidos/crear-pedido.ts';
 import { leerConfiguracionPagos, type ConfiguracionPagos } from './configuracion-pagos.ts';
-import { escaparHtml as h } from './correo.ts';
+import { escaparHtml as h, listaDeCorreos } from './correo.ts';
 import { manejarCrearPago } from './crear-pago.ts';
 import { RepositorioEnMemoria, type Pedido } from './pedidos.ts';
 import { manejarWebhook } from './webhook.ts';
@@ -29,19 +38,47 @@ try {
 const pedidoDeEjemplo: Pedido = {
   folio: 'PRUEBA-0001',
   nombre: 'Cliente de Prueba',
-  correo: config.correoPedidos ?? 'cliente@example.com',
+  correo: listaDeCorreos(config.correoPedidos ?? '')[0] ?? 'cliente@example.com',
   telefono: '5555555555',
   direccion_envio: {
     calle: 'Av. Ejemplo 123', colonia: 'Centro', ciudad: 'Ciudad de México',
     estado: 'CDMX', codigo_postal: '06000',
   },
   estado: 'PENDIENTE_DE_PAGO',
-  subtotal: 300, iva: 48, total: 348,
-  costo_total: 250, utilidad: 50,
+  subtotal: 300, envio: 0, envio_por_cotizar: false, iva: 48, total: 348,
+  costo_total: 250, utilidad: 50, factura: null,
   pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
   renglones: [{ numero_de_parte: '6205-2RSR', marca: 'FAG', cantidad: 2, precio_unitario: 150 }],
 };
 const repositorio = new RepositorioEnMemoria([pedidoDeEjemplo]);
+
+// Mismo formato que el archivo de DIBSA. Precios de DIBSA sin IVA; existencia por sucursal.
+// 23240-E1-K pesa unos 53 kg (envio por cotizar); la polea Martin solo se cotiza.
+const CATALOGO_EJEMPLO = `ID_PRODUCTO,MARCA,DESCRIPCION,PRECIO_UNITARIO,CDMX,QUERETARO,MONTERREY
+6205-2RS,SKF,RODAMIENTO RIGIDO DE BOLAS,120,25,10,0
+6305-2Z,FAG,RODAMIENTO RIGIDO DE BOLAS,200,10,0,5
+UCP205-16,SKF,CHUMACERA DE PEDESTAL,350,4,0,0
+23240-E1-K,FAG,RODAMIENTO DE RODILLOS ESFERICOS,9000,1,0,0
+2BK50,MARTIN,POLEA MARTIN,500,3,0,0
+`;
+
+function cargarCatalogo(): CatalogoEnMemoria {
+  const rutaDibsa = process.env.STOCK_CSV?.trim();
+  const rutaIsb = process.env.STOCK_ISB_CSV?.trim();
+  try {
+    const catalogo = catalogoDesdeCsv(
+      rutaDibsa ? readFileSync(rutaDibsa, 'utf8') : CATALOGO_EJEMPLO,
+      rutaDibsa && rutaIsb ? readFileSync(rutaIsb, 'utf8') : null,
+      { medidas: medidasIso },
+    );
+    console.log(`Catálogo: ${catalogo.tamano} piezas (${rutaDibsa ? rutaDibsa : 'ejemplo; indica STOCK_CSV para usar el de DIBSA'})`);
+    return catalogo;
+  } catch (e) {
+    console.error(`No se pudo leer el catálogo: ${(e as Error).message}`);
+    process.exit(1);
+  }
+}
+const catalogo = cargarCatalogo();
 
 const MENSAJES_RESULTADO: Record<string, string> = {
   aprobado: 'Mercado Pago aprobó el pago. El pedido cambia a PAGADO cuando llega la notificación.',
@@ -71,6 +108,7 @@ ${config.modoPrueba ? '<p>Modo de prueba (credenciales TEST de Mercado Pago)</p>
 ${aviso}
 <p>Estado: <b>${h(p.estado)}</b>${p.pago_id ? ` · pago ${h(p.pago_id)}` : ''}</p>
 <ul>${p.renglones.map((r) => `<li>${r.cantidad} x ${h(r.marca)} ${h(r.numero_de_parte)} a $${r.precio_unitario.toFixed(2)} + IVA</li>`).join('')}</ul>
+<p>${p.envio_por_cotizar ? 'Envío por cotizar: un asesor te confirma el costo' : p.envio > 0 ? `Envío: $${p.envio.toFixed(2)} + IVA` : 'Envío: gratis'}</p>
 <p>Total con IVA: <b>$${p.total.toFixed(2)} MXN</b></p>
 ${boton}
 </body></html>`;
@@ -79,6 +117,7 @@ ${boton}
 
 async function rutear(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === '/api/pedidos') return manejarCrearPedido(request, { config, repositorio, catalogo });
   if (url.pathname === '/api/pagos/crear') return manejarCrearPago(request, { config, repositorio });
   if (url.pathname === '/api/pagos/webhook') return manejarWebhook(request, { config, repositorio });
   const m = url.pathname.match(/^\/pedido\/([^/]+)$/);

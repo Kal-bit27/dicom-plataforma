@@ -11,7 +11,12 @@ export interface ContenidoCorreo {
 }
 
 export interface Correo extends ContenidoCorreo {
-  para: string;
+  para: string;               // uno o varios correos separados por comas (CORREO_PEDIDOS)
+}
+
+// "a@x.mx, b@y.com" -> ["a@x.mx", "b@y.com"]
+export function listaDeCorreos(para: string): string[] {
+  return para.split(',').map((c) => c.trim()).filter(Boolean);
 }
 
 export async function enviarCorreo(
@@ -25,7 +30,7 @@ export async function enviarCorreo(
     headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: config.correoRemitente,
-      to: [correo.para],
+      to: listaDeCorreos(correo.para),
       subject: correo.asunto,
       html: correo.html,
       text: correo.texto,
@@ -56,6 +61,13 @@ function direccionEnLineas(d: DireccionEnvio): string[] {
   ].filter(Boolean);
 }
 
+const ENVIO_POR_COTIZAR = 'Envío por cotizar: un asesor te confirma el costo';
+
+function lineaEnvio(pedido: Pedido): string {
+  if (pedido.envio_por_cotizar) return ENVIO_POR_COTIZAR;
+  return pedido.envio > 0 ? `Envío: ${pesos(pedido.envio)}` : 'Envío: gratis';
+}
+
 function tablaRenglones(pedido: Pedido): string {
   const filas = pedido.renglones.map((r) => `<tr>`
     + `<td>${h(r.numero_de_parte)}</td><td>${h(r.marca)}</td>`
@@ -65,25 +77,38 @@ function tablaRenglones(pedido: Pedido): string {
   return `<table cellpadding="4" style="border-collapse:collapse">`
     + `<tr><th>Número de parte</th><th>Marca</th><th>Cantidad</th><th>Precio unitario (+ IVA)</th><th>Importe</th></tr>`
     + `${filas}</table>`
-    + `<p>Subtotal: ${pesos(pedido.subtotal)}<br>IVA: ${pesos(pedido.iva)}<br><b>Total: ${pesos(pedido.total)}</b></p>`;
+    + `<p>Subtotal: ${pesos(pedido.subtotal)}<br>${h(lineaEnvio(pedido))}<br>`
+    + `IVA: ${pesos(pedido.iva)}<br><b>Total: ${pesos(pedido.total)}</b></p>`;
 }
 
 function renglonesEnTexto(pedido: Pedido): string {
   return pedido.renglones.map((r) =>
     `- ${r.cantidad} x ${r.marca} ${r.numero_de_parte} a ${pesos(r.precio_unitario)} + IVA = ${pesos(r.precio_unitario * r.cantidad)}`,
   ).join('\n')
-    + `\nSubtotal: ${pesos(pedido.subtotal)}\nIVA: ${pesos(pedido.iva)}\nTotal: ${pesos(pedido.total)}`;
+    + `\nSubtotal: ${pesos(pedido.subtotal)}\n${lineaEnvio(pedido)}\nIVA: ${pesos(pedido.iva)}\nTotal: ${pesos(pedido.total)}`;
+}
+
+function facturaEnLineas(pedido: Pedido): string[] {
+  const f = pedido.factura;
+  if (!f) return ['No pidió factura'];
+  return [
+    `RFC: ${f.rfc}`, `Razón social: ${f.razon_social}`,
+    `Régimen fiscal: ${f.regimen ?? 'no indicado'}`, `Uso del CFDI: ${f.uso_cfdi ?? 'no indicado'}`,
+    `C.P. fiscal: ${f.codigo_postal}`,
+  ];
 }
 
 // Aviso interno a DICOM: incluye costo y utilidad.
 export function correoAvisoPedidoPagado(pedido: Pedido, pago: PagoMercadoPago): ContenidoCorreo {
   const direccion = direccionEnLineas(pedido.direccion_envio);
+  const factura = facturaEnLineas(pedido);
   const neto = pago.netoRecibido;
   const utilidad = pedido.utilidad === null ? 'sin calcular' : pesos(pedido.utilidad);
   const html = `<h2>Pedido pagado ${h(pedido.folio)}</h2>`
     + `<p><b>Cliente:</b> ${h(pedido.nombre)}<br><b>Correo:</b> ${h(pedido.correo)}<br>`
     + `<b>Teléfono:</b> ${h(pedido.telefono ?? 'no indicado')}</p>`
     + `<p><b>Enviar a:</b><br>${direccion.map(h).join('<br>')}</p>`
+    + `<p><b>Factura:</b><br>${factura.map(h).join('<br>')}</p>`
     + tablaRenglones(pedido)
     + `<p><b>Pago Mercado Pago:</b> ${h(pago.id)} (${h(pago.estado)})<br>`
     + `<b>Neto recibido:</b> ${neto === null ? 'no informado' : pesos(neto)}</p>`
@@ -91,6 +116,7 @@ export function correoAvisoPedidoPagado(pedido: Pedido, pago: PagoMercadoPago): 
   const texto = `Pedido pagado ${pedido.folio}\n\n`
     + `Cliente: ${pedido.nombre}\nCorreo: ${pedido.correo}\nTeléfono: ${pedido.telefono ?? 'no indicado'}\n\n`
     + `Enviar a:\n${direccion.join('\n')}\n\n`
+    + `Factura:\n${factura.join('\n')}\n\n`
     + `${renglonesEnTexto(pedido)}\n\n`
     + `Pago Mercado Pago: ${pago.id} (${pago.estado})\n`
     + `Neto recibido: ${neto === null ? 'no informado' : pesos(neto)}\n\n`
