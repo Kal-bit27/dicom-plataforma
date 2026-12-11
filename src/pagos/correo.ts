@@ -1,5 +1,6 @@
 // Correos del cobro, enviados con la API HTTP de Resend (sin dependencias).
 // Los textos al cliente solo hablan de DICOM y nunca muestran costos ni utilidad.
+import { envioConIva } from '../nucleo/entrega.ts';
 import type { ConfiguracionPagos } from './configuracion-pagos.ts';
 import type { PagoMercadoPago } from './mercadopago.ts';
 import type { DireccionEnvio, Pedido } from './pedidos.ts';
@@ -65,7 +66,15 @@ const ENVIO_POR_COTIZAR = 'Envío por cotizar: un asesor te confirma el costo';
 
 function lineaEnvio(pedido: Pedido): string {
   if (pedido.envio_por_cotizar) return ENVIO_POR_COTIZAR;
-  return pedido.envio > 0 ? `Envío: ${pesos(pedido.envio)}` : 'Envío: gratis';
+  // El cliente ve lo que paga de envio, con el IVA ya incluido ($199.00).
+  return pedido.envio > 0 ? `Envío: ${pesos(envioConIva(pedido.envio))} (IVA incluido)` : 'Envío: gratis';
+}
+
+// El envio se muestra con su IVA incluido ($199.00), asi que el renglon de IVA
+// es solo el de las piezas: Subtotal + IVA + Envio = Total, al centavo. (El
+// pedido guarda en `iva` tambien el IVA del envio, para la factura.)
+function ivaDeLasPiezas(pedido: Pedido): number {
+  return Math.round((pedido.total - pedido.subtotal - envioConIva(pedido.envio)) * 100) / 100;
 }
 
 function tablaRenglones(pedido: Pedido): string {
@@ -77,15 +86,15 @@ function tablaRenglones(pedido: Pedido): string {
   return `<table cellpadding="4" style="border-collapse:collapse">`
     + `<tr><th>Número de parte</th><th>Marca</th><th>Cantidad</th><th>Precio unitario (+ IVA)</th><th>Importe</th></tr>`
     + `${filas}</table>`
-    + `<p>Subtotal: ${pesos(pedido.subtotal)}<br>${h(lineaEnvio(pedido))}<br>`
-    + `IVA: ${pesos(pedido.iva)}<br><b>Total: ${pesos(pedido.total)}</b></p>`;
+    + `<p>Subtotal: ${pesos(pedido.subtotal)}<br>IVA: ${pesos(ivaDeLasPiezas(pedido))}<br>`
+    + `${h(lineaEnvio(pedido))}<br><b>Total: ${pesos(pedido.total)}</b></p>`;
 }
 
 function renglonesEnTexto(pedido: Pedido): string {
   return pedido.renglones.map((r) =>
     `- ${r.cantidad} x ${r.marca} ${r.numero_de_parte} a ${pesos(r.precio_unitario)} + IVA = ${pesos(r.precio_unitario * r.cantidad)}`,
   ).join('\n')
-    + `\nSubtotal: ${pesos(pedido.subtotal)}\n${lineaEnvio(pedido)}\nIVA: ${pesos(pedido.iva)}\nTotal: ${pesos(pedido.total)}`;
+    + `\nSubtotal: ${pesos(pedido.subtotal)}\nIVA: ${pesos(ivaDeLasPiezas(pedido))}\n${lineaEnvio(pedido)}\nTotal: ${pesos(pedido.total)}`;
 }
 
 function facturaEnLineas(pedido: Pedido): string[] {

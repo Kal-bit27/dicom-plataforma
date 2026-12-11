@@ -1,8 +1,39 @@
 import {
-  COSTO_ENVIO, HORA_CORTE_ENVIO, MARCAS_SOLO_CONSULTA, MINIMO_ENVIO_GRATIS,
+  COSTO_ENVIO_CON_IVA, HORA_CORTE_ENVIO, IVA, MARCAS_SOLO_CONSULTA, MINIMO_ENVIO_GRATIS,
   PESO_MAXIMO_ENVIO_GRATIS_KG, ZONA_HORARIA,
 } from './configuracion.ts';
-import { normalizarMarca } from './precios.ts';
+import { normalizarMarca, redondear } from './precios.ts';
+
+// Envio sin IVA: 199 / 1.16 = 171.55. Es lo que se guarda en el pedido.
+export const COSTO_ENVIO_SIN_IVA = redondear(COSTO_ENVIO_CON_IVA / (1 + IVA));
+
+// Lo que paga el cliente por el envio guardado en un pedido (sin IVA). El
+// envio vigente da exactamente COSTO_ENVIO_CON_IVA: 171.55 x 1.16 no se usa,
+// para que un cambio de tarifa nunca cobre centavos de mas o de menos.
+export function envioConIva(envioSinIva: number): number {
+  if (envioSinIva <= 0) return 0;
+  return envioSinIva === COSTO_ENVIO_SIN_IVA ? COSTO_ENVIO_CON_IVA : redondear(envioSinIva * (1 + IVA));
+}
+
+export interface MontosPedido {
+  subtotal: number;      // piezas, sin IVA
+  envio: number;         // sin IVA (COSTO_ENVIO_SIN_IVA o 0)
+  envioConIva: number;   // lo que paga el cliente de envio (COSTO_ENVIO_CON_IVA o 0)
+  iva: number;           // total - subtotal - envio: la suma cuadra al centavo
+  total: number;         // redondear(subtotal x 1.16) + envioConIva
+}
+
+// Montos de un pedido. El envio ya trae IVA, asi que el total es el de las
+// piezas con IVA mas el envio exacto, y el IVA guardado es lo que falta para
+// cuadrar: subtotal + envio + iva = total, siempre al centavo.
+export function montosDelPedido(subtotalSinIva: number, envioSinIva: number): MontosPedido {
+  const subtotal = redondear(subtotalSinIva);
+  const envio = envioSinIva > 0 ? redondear(envioSinIva) : 0;
+  const conIva = envioConIva(envio);
+  const total = redondear(redondear(subtotal * (1 + IVA)) + conIva);
+  const iva = redondear(total - subtotal - envio);
+  return { subtotal, envio, envioConIva: conIva, iva, total };
+}
 
 export type AvisoEntrega =
   | 'ENVIA_HOY'            // sale hoy mismo; el resto es tiempo de paqueteria
@@ -76,7 +107,8 @@ export interface RenglonEnvio { precio: number; cantidad: number; pesoKg?: numbe
 
 export interface EnvioDelPedido {
   tipo: 'GRATIS' | 'COBRADO' | 'A_COTIZAR';
-  costo: number;
+  costo: number;             // lo que paga el cliente, IVA incluido ($199 o 0)
+  costoSinIva: number;       // el mismo envio sin IVA (171.55 o 0), el que se guarda
   subtotal: number;          // antes de IVA
   faltaParaGratis: number;
   avance: number;            // 0 a 1 hacia el minimo de envio gratis
@@ -91,11 +123,13 @@ export function envioDelPedido(renglones: RenglonEnvio[]): EnvioDelPedido {
   const subtotal = aCentavos(renglones.reduce((t, r) => t + r.precio * r.cantidad, 0));
   const avance = Math.min(1, subtotal / MINIMO_ENVIO_GRATIS);
   const pesado = renglones.some((r) => r.pesoKg != null && (r.pesoKg > PESO_MAXIMO_ENVIO_GRATIS_KG || r.pesoKg < 0));
-  if (pesado) return { tipo: 'A_COTIZAR', costo: 0, subtotal, faltaParaGratis: 0, avance };
-  if (subtotal >= MINIMO_ENVIO_GRATIS) return { tipo: 'GRATIS', costo: 0, subtotal, faltaParaGratis: 0, avance };
+  if (pesado) return { tipo: 'A_COTIZAR', costo: 0, costoSinIva: 0, subtotal, faltaParaGratis: 0, avance };
+  if (subtotal >= MINIMO_ENVIO_GRATIS) return { tipo: 'GRATIS', costo: 0, costoSinIva: 0, subtotal, faltaParaGratis: 0, avance };
+  const vacio = renglones.length === 0;
   return {
     tipo: 'COBRADO',
-    costo: renglones.length === 0 ? 0 : COSTO_ENVIO,
+    costo: vacio ? 0 : COSTO_ENVIO_CON_IVA,
+    costoSinIva: vacio ? 0 : COSTO_ENVIO_SIN_IVA,
     subtotal,
     faltaParaGratis: aCentavos(MINIMO_ENVIO_GRATIS - subtotal),
     avance,

@@ -4,15 +4,19 @@
 // Solo sale el precio de venta (sin IVA). Nunca costos, factores, utilidad ni
 // el precio de DIBSA.
 
+import { PESO_MAXIMO_ENVIO_GRATIS_KG } from '../nucleo/configuracion.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { claveDeBusqueda, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../nucleo/precios.ts';
+import type { MedidasEstimadas } from './medidas-iso.ts';
 import {
-  DATO_CAJA_TERMOPLASTICA, DATO_INSERTO_INOXIDABLE, DENSIDAD_ACERO_KG_MM3, GRUPOS, GRUPOS_SOLO_COTIZAR,
-  GRUPO_POR_CATEGORIA, GRUPO_POR_MARCA, GRUPO_POR_TIPO, MARCAS_BUJE_QD_TAPER, MARCAS_SOLO_COTIZAR, NOMBRE_POR_GRUPO,
-  NOMBRE_RODAMIENTO_SIN_TIPO, PRECIO_MINIMO_PESO_POR_CONFIRMAR, RELLENO_POR_GRUPO, REGLAS_ANTES_DE_MARCA,
+  AGUJERO_MINIMO_CHUMACERA_GRANDE_MM, AGUJERO_MINIMO_RODAMIENTO_GRANDE_MM, DATO_CAJA_TERMOPLASTICA,
+  DATO_INSERTO_INOXIDABLE, DENSIDAD_ACERO_KG_MM3, GRUPOS, GRUPOS_CHUMACERA, GRUPOS_LIGEROS, GRUPOS_SIN_LONGITUD,
+  GRUPOS_SOLO_COTIZAR, GRUPO_POR_CATEGORIA, GRUPO_POR_MARCA, GRUPO_POR_TIPO, LONGITUD_MINIMA_POR_CONFIRMAR_MM,
+  MARCAS_BUJE_QD_TAPER, MARCAS_SOLO_COTIZAR, NOMBRE_POR_GRUPO, NOMBRE_RODAMIENTO_SIN_TIPO,
+  PRECIO_MINIMO_CADENA_POR_CONFIRMAR, PRECIO_MINIMO_PESO_POR_CONFIRMAR, RELLENO_POR_GRUPO, REGLAS_ANTES_DE_MARCA,
   REGLAS_POR_TEXTO, RE_BUJE_QD_TAPER, RE_CHUMACERA_TERMOPLASTICA, RE_CONCEPTO_DESCRIPCION,
-  RE_CONCEPTO_NUMERO_DE_PARTE, RE_REDUCTOR, TOP_PEDIDOS, type Grupo, type ReglaTexto,
+  RE_CONCEPTO_NUMERO_DE_PARTE, RE_LONGITUD_MM, RE_REDUCTOR, TOP_PEDIDOS, type Grupo, type ReglaTexto,
 } from './reglas-catalogo.ts';
 
 export interface Medidas { d: number; D: number; B: number }
@@ -24,6 +28,9 @@ export interface OpcionesExportar {
   // Familia de la designacion que da esas medidas (familiaIso de medidas-iso.ts).
   // Si no corresponde al grupo de la pieza, las medidas no se usan.
   familia?: (numeroDeParte: string) => string | null;
+  // Tamano aproximado por numero de parte (medidasEstimadas de medidas-iso.ts):
+  // decide si un rodamiento sin peso conocido es grande. Sin el, se decide por precio.
+  estimadas?: (numeroDeParte: string) => MedidasEstimadas | null;
 }
 
 // [parte, m, t, precio, cdmx, total, d, D, B, kg, [datos], cot, [otrosNombres]]
@@ -138,12 +145,71 @@ export function medidasDe(
   return propias;
 }
 
-// Peso para el envio: el aproximado; si no se conoce y la pieza cuesta
-// PRECIO_MINIMO_PESO_POR_CONFIRMAR o mas, PESO_POR_CONFIRMAR_KG (envio por
-// cotizar). Regla provisional: ver reglas-catalogo.ts.
-export function pesoParaEnvio(kgAproximado: number, precioVenta: number): number {
+// Peso para el envio: el aproximado; si no se conoce, PESO_POR_CONFIRMAR_KG
+// (envio por cotizar) solo si la pieza parece grande, y 0 (se vende como
+// ligera) si no. Regla de la duena del 2026-12-11: ver reglas-catalogo.ts.
+// La usan el exportador y el catalogo del servidor.
+export function pesoParaEnvio(
+  p: ProductoDibsa, grupo: Grupo, kgAproximado: number, precioVenta: number,
+  opciones: Pick<OpcionesExportar, 'estimadas'> = {},
+): number {
   if (kgAproximado > 0) return kgAproximado;
-  return precioVenta >= PRECIO_MINIMO_PESO_POR_CONFIRMAR ? PESO_POR_CONFIRMAR_KG : 0;
+  // Sin precio (solo se cotiza) no se vende en linea: el envio no aplica.
+  if (!(precioVenta > 0)) return 0;
+  return esPiezaGrande(p, grupo, precioVenta, opciones) ? PESO_POR_CONFIRMAR_KG : 0;
+}
+
+export function esPiezaGrande(
+  p: ProductoDibsa, grupo: Grupo, precioVenta: number, opciones: Pick<OpcionesExportar, 'estimadas'> = {},
+): boolean {
+  // e. Pieza larga (guia, flecha o husillo de 3 o 6 m).
+  if (!GRUPOS_SIN_LONGITUD.has(grupo)) {
+    const largo = RE_LONGITUD_MM.exec(p.numeroDeParte.toUpperCase().replace(/\s/g, ''));
+    if (largo && Number(largo[1] ?? largo[2]) >= LONGITUD_MINIMA_POR_CONFIRMAR_MM) return true;
+  }
+  // d. Grupos ligeros por naturaleza.
+  if (GRUPOS_LIGEROS.has(grupo)) return grupo === 'cadena' && precioVenta >= PRECIO_MINIMO_CADENA_POR_CONFIRMAR;
+  // b. Chumaceras y soportes: por el agujero.
+  if (GRUPOS_CHUMACERA.has(grupo)) {
+    const agujero = agujeroChumacera(p);
+    if (agujero) return agujero >= AGUJERO_MINIMO_CHUMACERA_GRANDE_MM;
+  } else if (grupo in RELLENO_POR_GRUPO && opciones.estimadas && !(grupo === 'conicos' && p.marca === 'TIMKEN')) {
+    // a. Rodamientos metricos: peso con el tamano aproximado. Los conicos de
+    // TIMKEN van en pulgadas (conos, tazas, juegos) y su numero no da el tamano.
+    const est = opciones.estimadas(p.codigoParaMedidas ?? p.numeroDeParte);
+    if (est && GRUPO_POR_FAMILIA_ISO[est.familia] === grupo) {
+      return pesoAproximadoKg(est, grupo) > PESO_MAXIMO_ENVIO_GRATIS_KG
+        || (!est.exactas && est.d >= AGUJERO_MINIMO_RODAMIENTO_GRANDE_MM);
+    }
+  }
+  // c. Ultimo recurso: no se pudo leer el tamano.
+  return precioVenta >= PRECIO_MINIMO_PESO_POR_CONFIRMAR;
+}
+
+const PULGADA_MM = 25.4;
+const pulgadas = (n: number) => Math.round(n * PULGADA_MM * 10) / 10;
+
+// Agujero (mm) de una chumacera o soporte: el de la nomenclatura, o el que se
+// lee del numero de parte. null si no se puede leer.
+export function agujeroChumacera(p: ProductoDibsa): number | null {
+  if (p.medidas?.agujeroMm) return p.medidas.agujeroMm;
+  const c = p.numeroDeParte.toUpperCase().replace(/\s/g, '').replace(/^CHUMACERA/, '');
+  let m = /^(?:SS)?U[CK][A-Z]{1,4}?X?([23])(\d\d)(?!\d)/.exec(c);                 // UCP324: 24 x 5
+  if (m) return Number(m[2]) * 5;
+  m = /^(?:SNL|SNV|SNG|SNC|SN|SES|SD|SAF|SDAF|FSNL|LOE)[235](\d\d)(?!\d)/.exec(c);  // SNL524, LOE226: 26 x 5
+  if (m) return Number(m[1]) * 5;
+  m = /(\d)(\d{1,2})\/(\d{1,2})$/.exec(c);                                          // RAK111/16 = 1 11/16"
+  if (m) return pulgadas(Number(m[1]) + Number(m[2]) / Number(m[3]));
+  m = /^R[A-Z]{2,4}(\d{2,3})(?!\d)/.exec(c);                                        // INA RASE120: 120 mm
+  if (m) return Number(m[1]);
+  m = /(?:-(\d)(\d\d)TE?|J(\d)(\d\d)[A-Z]{0,3})$/.exec(c);                        // 407T, J315: 4 7/16", 3 15/16"
+  if (m) {
+    const [entero, dieciseisavos] = [Number(m[1] ?? m[3]), Number(m[2] ?? m[4])];
+    if (dieciseisavos < 16) return pulgadas(entero + dieciseisavos / 16);
+  }
+  m = /-(\d)$/.exec(c);                                                               // E-P4B-TRB-4: 4"
+  if (m) return pulgadas(Number(m[1]));
+  return null;
 }
 
 // Peso aproximado de un rodamiento de acero: anillo macizo x factor de relleno.
@@ -194,7 +260,7 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
     return [{
       p, grupo, nombre, cot, medidas, precio,
       datos: datosDeFicha(p, grupo),
-      kg: pesoParaEnvio(pesoAproximadoKg(medidas, grupo), precio),
+      kg: pesoParaEnvio(p, grupo, pesoAproximadoKg(medidas, grupo), precio, opciones),
     }];
   });
 

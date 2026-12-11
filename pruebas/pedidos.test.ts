@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exportarCatalogo } from '../src/catalogo/exportar.ts';
+import { familiaIso, medidasEstimadas, medidasIso } from '../src/catalogo/medidas-iso.ts';
 import { importarDibsa, type ProductoDibsa } from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../src/nucleo/precios.ts';
 import { leerConfiguracionPagos } from '../src/pagos/configuracion-pagos.ts';
@@ -97,21 +98,37 @@ test('catalogo desde los archivos: la existencia de ISB sale de su archivo', () 
   assert.equal(productos.length, 2);
 });
 
-test('catalogo: pieza cara sin peso conocido va con peso por confirmar; los conceptos de cobro no entran', () => {
+test('catalogo: pieza sin peso conocido y sin tamano legible desde $60,000 va con peso por confirmar; los conceptos de cobro no entran', () => {
   const c = catalogoDesdeProductos([
-    producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 20000 }),
+    producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 60000 }),
+    producto({ numeroDeParte: 'MEDIO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 20000 }),
     producto({ numeroDeParte: 'BARATO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 100 }),
     producto({ numeroDeParte: 'ENVIOFLETE', marca: 'INA', categoria: 'OTROS', descripcion: 'FLETE' }),
     producto({ numeroDeParte: 'CARGOPORORDENMINIMA', marca: 'TIMKEN', categoria: 'OTROS', descripcion: 'TIMKEN' }),
   ]);
   assert.equal(c.buscar('CARO', 'SKF')?.pesoKg, -1);
+  assert.equal(c.buscar('MEDIO', 'SKF')?.pesoKg, null);   // $25,000: antes por confirmar, ahora se vende normal
   assert.equal(c.buscar('BARATO', 'SKF')?.pesoKg, null);
   assert.equal(c.buscar('ENVIOFLETE', 'INA'), null);
   assert.equal(c.buscar('CARGOPORORDENMINIMA', 'TIMKEN'), null);
 });
 
+test('catalogo del servidor: misma regla de tamano que el exportador', () => {
+  const opciones = { medidas: medidasIso, familia: familiaIso, estimadas: medidasEstimadas };
+  const c = catalogoDesdeProductos([
+    producto({ numeroDeParte: '23196CAMKE4', marca: 'NSK', tipo: 'Rodamiento de rodillos esféricos', precioDibsa: 8000 }),
+    producto({ numeroDeParte: 'HCB71908', marca: 'FAG', tipo: 'Rodamiento de bolas de contacto angular', precioDibsa: 26000 }),
+  ], opciones);
+  assert.equal(c.buscar('23196CAMKE4', 'NSK')?.pesoKg, -1);
+  assert.equal(c.buscar('HCB71908', 'FAG')?.pesoKg, null);
+  const pagina = exportarCatalogo([
+    producto({ numeroDeParte: '23196CAMKE4', marca: 'NSK', tipo: 'Rodamiento de rodillos esféricos', precioDibsa: 8000 }),
+  ], { fecha: new Date(), ...opciones });
+  assert.equal(pagina.cat[0][9], -1);
+});
+
 test('pedido con pieza de peso por confirmar: envio por cotizar', async () => {
-  const c = catalogoDesdeProductos([producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 20000 })]);
+  const c = catalogoDesdeProductos([producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 60000 })]);
   const repositorio = new RepositorioEnMemoria([]);
   const r = await manejarCrearPedido(pedir(conRenglones([{ numero_de_parte: 'CARO', marca: 'SKF', cantidad: 1 }])), { config, repositorio, catalogo: c });
   const datos = await r.json() as Record<string, unknown>;
@@ -123,18 +140,19 @@ test('pedido con pieza de peso por confirmar: envio por cotizar', async () => {
 
 // ---------- montos (siempre del servidor) ----------
 
-test('pedido menor a $2,000: envio $199 e IVA sobre subtotal + envio', async () => {
+test('pedido menor a $2,000: envio de $199 con IVA incluido', async () => {
   const { r, datos, pedido } = await crear(CUERPO);
   assert.equal(r.status, 201);
-  // 2 x 125 = 250 + 199 = 449; IVA 71.84; total 520.84
+  // 2 x 125 = 250; 250 x 1.16 = 290 + 199 = 489; envio sin IVA 171.55; IVA 489 - 250 - 171.55 = 67.45
   assert.deepEqual({ ...datos, folio: undefined }, {
-    folio: undefined, subtotal: 250, envio: 199, envio_por_cotizar: false, iva: 71.84, total: 520.84,
+    folio: undefined, subtotal: 250, envio: 171.55, envio_con_iva: 199, envio_por_cotizar: false, iva: 67.45, total: 489,
   });
   assert.match(String(datos.folio), new RegExp(`^D-[${ALFABETO_FOLIO}]{8}$`));
   assert.ok(pedido);
   assert.equal(pedido.estado, 'PENDIENTE_DE_PAGO');
-  assert.equal(pedido.total, 520.84);
-  assert.equal(pedido.envio, 199);
+  assert.equal(pedido.total, 489);
+  assert.equal(pedido.envio, 171.55);
+  assert.equal(pedido.iva, 67.45);
   assert.equal(pedido.costo_total, 200);
   assert.equal(pedido.utilidad, 50); // el envio no cuenta como ganancia
   assert.equal(pedido.telefono, '5512345678');
@@ -152,6 +170,7 @@ test('pedido desde $2,000 antes de IVA: envio gratis', async () => {
   assert.equal(r.status, 201);
   assert.equal(datos.subtotal, 2000);
   assert.equal(datos.envio, 0);
+  assert.equal(datos.envio_con_iva, 0);
   assert.equal(datos.envio_por_cotizar, false);
   assert.equal(datos.iva, 320);
   assert.equal(datos.total, 2320);
@@ -186,7 +205,8 @@ test('la preferencia de Mercado Pago del pedido creado suma exactamente el total
     }) as typeof fetch);
     const suma = Math.round(cuerpo!.items.reduce((s, a) => s + a.unit_price * a.quantity, 0) * 100) / 100;
     assert.equal(suma, pedido.total, JSON.stringify(renglones));
-    assert.equal(cuerpo!.items.some((a) => a.title === 'Envío'), pedido.envio > 0);
+    const envio = cuerpo!.items.filter((a) => a.title === 'Envío');
+    assert.deepEqual(envio.map((a) => [a.unit_price, a.quantity]), pedido.envio > 0 ? [[199, 1]] : []);
   }
 });
 
@@ -196,7 +216,7 @@ test('el navegador no manda precios: los que lleguen se ignoran', async () => {
     renglones: [{ numero_de_parte: '6205-2RS', marca: 'SKF', cantidad: 2, precio_unitario: 1, precio: 1, precioVenta: 1 }],
   });
   assert.equal(r.status, 201);
-  assert.equal(datos.total, 520.84);
+  assert.equal(datos.total, 489);
   assert.equal(pedido?.renglones[0].precio_unitario, 125);
 });
 

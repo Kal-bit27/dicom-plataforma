@@ -8,7 +8,7 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 | --- | --- |
 | `src/nucleo/configuracion.ts` | Valores de negocio: factores por marca, IVA, corte de envío, envío gratis desde $2,000, tope de 30 kg, horario de actualización |
 | `src/nucleo/precios.ts` | Costo (precio DIBSA × factor), precio de venta, IVA y utilidad por producto y por pedido |
-| `src/nucleo/entrega.ts` | Avisos "se envía hoy", "mayor tiempo de entrega", "consultar", cuenta regresiva del corte y cálculo del envío (gratis desde $2,000 antes de IVA; piezas de más de 30 kg se cotizan aparte) |
+| `src/nucleo/entrega.ts` | Avisos "se envía hoy", "mayor tiempo de entrega", "consultar", cuenta regresiva del corte y cálculo del envío ($199 con IVA incluido; gratis desde $2,000 antes de IVA; piezas de más de 30 kg o de peso por confirmar se cotizan aparte) y montos del pedido (total = subtotal con IVA + $199; se guarda el envío sin IVA, $171.55) |
 | `src/nucleo/importar-dibsa.ts` | Lee el archivo de DIBSA, une repetidos, deduce categoría y decide el horario de actualización |
 | `db/esquema.sql` | Estructura de la base de datos (PostgreSQL / Supabase), con bitácora de inventario |
 | `.github/workflows/actualizar-dibsa.yml` | Actualización automática del catálogo desde DIBSA (ver abajo) |
@@ -34,7 +34,7 @@ Tienda en línea, cotizador y panel de administración de DICOM.
 - El exportador tampoco escribe `sitio/datos.json` (termina con error) si al archivo de DIBSA le faltan las columnas `ID_PRODUCTO`, `MARCA`, `PRECIO_UNITARIO` o alguna sucursal, si salen menos de 10,000 piezas, o si salen menos del 70 % de las que había (a mano, `--forzar` se salta solo esta última revisión). Solo corre una actualización a la vez.
 - Precio de venta: costo (precio DIBSA × factor de la marca) + 25 % de utilidad.
 - Solo se publican piezas con existencia, también las de "solo cotizar". No se publican los renglones de cobro o servicio de DIBSA (flete, anticipo, cargo por orden mínima, servicios digitales).
-- Pieza sin peso conocido con precio de venta de $20,000 o más: peso por confirmar (`kg = -1`), su envío se cotiza. Regla provisional.
+- Pieza sin peso conocido: peso por confirmar (`kg = -1`, su envío se cotiza) solo si por su tamaño parece grande (regla de la dueña, 2026-12-11; constantes en `src/catalogo/reglas-catalogo.ts`): rodamiento con peso estimado de más de 30 kg o, si sus medidas son aproximadas, agujero de 150 mm o más; chumacera o soporte con agujero de 110 mm o más; pieza de 2.5 m o más de largo (guías, flechas y husillos de 3 o 6 m). Retenes, bandas, lubricantes, accesorios, manguitos, insertos, rótulas, seguidores, lineales, bujes, coples y cadenas nunca, salvo cadena desde $60,000. Si no se puede leer el tamaño (conos y tazas TIMKEN en pulgadas, piezas sin designación conocida), desde $60,000 de precio de venta. Lo demás se vende normal.
 - ISB es inventario propio en CDMX: su existencia sale de `https://italiarodamientos.com/wp-content/stock-i.csv` (opción `--isb` del exportador) y su precio, de DIBSA. Una pieza ISB que no está en ese archivo queda sin existencia; las que solo están en ese archivo (sin precio de DIBSA) no se publican.
 - Si todo sale bien, genera `sitio/datos.json` y lo guarda en el repositorio solo cuando cambió.
 - Para correrla a mano: pestaña Actions > "Actualizar catálogo DIBSA" > Run workflow.

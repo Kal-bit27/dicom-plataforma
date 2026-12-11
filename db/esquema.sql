@@ -158,10 +158,10 @@ create table pedidos (
   estado           text not null default 'PENDIENTE_DE_PAGO'
                    check (estado in ('PENDIENTE_DE_PAGO', 'PAGADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO')),
   subtotal         numeric(12,2) not null,              -- piezas, sin IVA
-  envio            numeric(12,2) not null default 0,    -- cobrado al cliente, sin IVA (0 = gratis o por cotizar)
+  envio            numeric(12,2) not null default 0,    -- cobrado al cliente, sin IVA: 171.55 = $199 con IVA (0 = gratis o por cotizar)
   envio_por_cotizar boolean not null default false,     -- pieza de mas de 30 kg: un asesor confirma el envio
-  iva              numeric(12,2) not null,              -- sobre subtotal + envio
-  total            numeric(12,2) not null,              -- subtotal + envio + iva: lo que se cobra
+  iva              numeric(12,2) not null,              -- total - subtotal - envio (incluye el IVA del envio)
+  total            numeric(12,2) not null,              -- subtotal x 1.16 + 199: lo que se cobra; = subtotal + envio + iva
   costo_total      numeric(12,2) not null,              -- interno
   envio_estimado   numeric(12,2) not null default 0,    -- interno
   comision_cobro   numeric(12,2) not null default 0,    -- interno

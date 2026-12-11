@@ -40,10 +40,10 @@ export interface Pedido {
   direccion_envio: DireccionEnvio;
   estado: EstadoPedido;
   subtotal: number;           // piezas, sin IVA
-  envio: number;              // sin IVA; 0 si es gratis o si se cotiza aparte
+  envio: number;              // sin IVA (171.55 = $199 con IVA); 0 si es gratis o si se cotiza aparte
   envio_por_cotizar: boolean; // alguna pieza pesa mas del tope: un asesor confirma el envio
-  iva: number;                // sobre subtotal + envio
-  total: number;              // subtotal + envio + IVA: lo que se cobra
+  iva: number;                // total - subtotal - envio (incluye el IVA del envio)
+  total: number;              // subtotal x 1.16 + $199 de envio: lo que se cobra; = subtotal + envio + iva
   costo_total: number;        // interno
   utilidad: number | null;    // interno: subtotal - costo_total (el envio no es ganancia)
   factura: DatosFactura | null;

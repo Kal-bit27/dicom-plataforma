@@ -3,7 +3,7 @@
 //
 // Rutas:
 //   GET  /pedido/:folio       estado del pedido y boton "Pagar con Mercado Pago"
-//   POST /api/pedidos         carrito -> {"folio", "subtotal", "envio", "iva", "total"}
+//   POST /api/pedidos         carrito -> {"folio", "subtotal", "envio", "envio_con_iva", "iva", "total"}
 //   POST /api/pagos/crear     {"folio"} -> {"urlPago"}
 //   POST /api/pagos/webhook   notificaciones de Mercado Pago
 //
@@ -16,7 +16,8 @@
 // ir en MP_WEBHOOK_SECRET. Los datos viven en memoria: se pierden al reiniciar.
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { familiaIso, medidasIso } from '../catalogo/medidas-iso.ts';
+import { familiaIso, medidasEstimadas, medidasIso } from '../catalogo/medidas-iso.ts';
+import { envioConIva } from '../nucleo/entrega.ts';
 import { catalogoDesdeCsv, type CatalogoEnMemoria } from '../pedidos/catalogo-servidor.ts';
 import { manejarCrearPedido } from '../pedidos/crear-pedido.ts';
 import { leerConfiguracionPagos, type ConfiguracionPagos } from './configuracion-pagos.ts';
@@ -76,7 +77,7 @@ function cargarCatalogo(): CatalogoEnMemoria {
     const catalogo = catalogoDesdeCsv(
       rutaDibsa ? readFileSync(rutaDibsa, 'utf8') : CATALOGO_EJEMPLO,
       rutaDibsa && rutaIsb ? readFileSync(rutaIsb, 'utf8') : null,
-      { medidas: medidasIso, familia: familiaIso },
+      { medidas: medidasIso, familia: familiaIso, estimadas: medidasEstimadas },
     );
     console.log(`Catálogo: ${catalogo.tamano} piezas (${rutaDibsa ? rutaDibsa : 'ejemplo; indica STOCK_CSV para usar el de DIBSA'})`);
     return catalogo;
@@ -115,7 +116,7 @@ ${config.modoPrueba ? '<p>Modo de prueba (credenciales TEST de Mercado Pago)</p>
 ${aviso}
 <p>Estado: <b>${h(p.estado)}</b>${p.pago_id ? ` · pago ${h(p.pago_id)}` : ''}</p>
 <ul>${p.renglones.map((r) => `<li>${r.cantidad} x ${h(r.marca)} ${h(r.numero_de_parte)} a $${r.precio_unitario.toFixed(2)} + IVA</li>`).join('')}</ul>
-<p>${p.envio_por_cotizar ? 'Envío por cotizar: un asesor te confirma el costo' : p.envio > 0 ? `Envío: $${p.envio.toFixed(2)} + IVA` : 'Envío: gratis'}</p>
+<p>${p.envio_por_cotizar ? 'Envío por cotizar: un asesor te confirma el costo' : p.envio > 0 ? `Envío: $${envioConIva(p.envio).toFixed(2)} (IVA incluido)` : 'Envío: gratis'}</p>
 <p>Total con IVA: <b>$${p.total.toFixed(2)} MXN</b></p>
 ${boton}
 </body></html>`;

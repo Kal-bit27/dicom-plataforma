@@ -6,6 +6,7 @@
 import {
   clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, soloCotizar, type Medidas,
 } from '../catalogo/exportar.ts';
+import type { MedidasEstimadas } from '../catalogo/medidas-iso.ts';
 import { aplicarExistenciaIsb, importarDibsa, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
 import { calcularPrecio, normalizarMarca } from '../nucleo/precios.ts';
 
@@ -27,6 +28,8 @@ export interface OpcionesCatalogoServidor {
   // Medidas ISO por numero de parte (las mismas que usa el exportador).
   medidas?: (numeroDeParte: string) => Medidas | null;
   familia?: (numeroDeParte: string) => string | null;
+  // Tamano aproximado para el peso por confirmar (el mismo que usa el exportador).
+  estimadas?: (numeroDeParte: string) => MedidasEstimadas | null;
 }
 
 const llave = (numeroDeParte: string, marca: string) =>
@@ -58,7 +61,7 @@ export function catalogoDesdeProductos(
     const { grupo } = clasificar(p);
     const cot = soloCotizar(p, grupo);
     const precio = cot ? null : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca });
-    const kg = pesoParaEnvio(pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo), precio?.precioVenta ?? 0);
+    const kg = pesoParaEnvio(p, grupo, pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo), precio?.precioVenta ?? 0, opciones);
     return {
       numeroDeParte: p.numeroDeParte,
       marca: p.marca,

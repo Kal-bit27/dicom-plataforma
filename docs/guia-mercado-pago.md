@@ -20,7 +20,7 @@ La factura (CFDI) la emite DICOM; Mercado Pago solo cobra. Nunca se menciona a D
 1. Cuando el cliente da clic en **Pagar**, la página manda al servidor sus datos (nombre, correo, teléfono, dirección y, si la pidió, los datos de factura) y la lista de piezas con su cantidad. **No manda precios.**
 2. El servidor revisa cada pieza en el catálogo vigente (el mismo archivo de DIBSA e ISB que alimenta la página):
    - Si una pieza ya no existe, ya no tiene existencia suficiente o es de "solo cotizar", no crea el pedido y la página le dice al cliente qué pieza revisar.
-   - Si todo está bien, calcula él mismo los montos: subtotal (precio de venta × cantidad), envío ($199, gratis desde $2,000 antes de IVA; si alguna pieza pesa más de 30 kg el envío queda **por cotizar** y un asesor confirma el costo), IVA del 16 % sobre subtotal + envío, y total.
+   - Si todo está bien, calcula él mismo los montos: subtotal (precio de venta × cantidad), envío ($199 con IVA incluido, gratis desde $2,000 antes de IVA; si alguna pieza pesa más de 30 kg o su peso está por confirmar, el envío queda **por cotizar** y un asesor confirma el costo), y total = subtotal con 16 % de IVA + $199 de envío. El pedido guarda el envío sin IVA ($171.55) y el IVA total (el de las piezas más el del envío), de modo que subtotal + envío + IVA = total al centavo. En la liga de pago el envío aparece como concepto "Envío" de $199.00.
 3. El servidor guarda el pedido como **pendiente de pago** y regresa el folio; enseguida la página pide la liga de pago de ese folio y manda al cliente a Mercado Pago.
 
 Para conectarla solo hay que poner la dirección del servidor en la página, en esta línea de `sitio/index.html`:

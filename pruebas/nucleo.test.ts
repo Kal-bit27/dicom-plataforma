@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { avisoDeEntrega, avisoDeEnvio, envioDelPedido, tiempoParaCorte } from '../src/nucleo/entrega.ts';
+import {
+  avisoDeEntrega, avisoDeEnvio, COSTO_ENVIO_SIN_IVA, envioConIva, envioDelPedido, montosDelPedido, tiempoParaCorte,
+} from '../src/nucleo/entrega.ts';
 import { UTILIDAD_ES_PROVISIONAL, UTILIDAD_POR_DEFECTO } from '../src/nucleo/configuracion.ts';
 import {
   aplicarExistenciaIsb, categoriaDe, claveDeBusqueda, importarDibsa, leerCsv, tocaSincronizar,
@@ -92,18 +94,39 @@ test('envio del pedido: limites de 2,000 MXN y 30 kg', () => {
   const uno = (precio: number, pesoKg?: number | null) => [{ precio, cantidad: 1, pesoKg }];
   const a = envioDelPedido(uno(1999.99));
   assert.equal(a.tipo, 'COBRADO');
-  assert.equal(a.costo, 199);
+  assert.equal(a.costo, 199);           // IVA incluido
+  assert.equal(a.costoSinIva, 171.55);  // 199 / 1.16
   assert.equal(a.faltaParaGratis, 0.01);
   assert.ok(a.avance < 1 && a.avance > 0.99);
   const b = envioDelPedido(uno(2000));
-  assert.deepEqual(b, { tipo: 'GRATIS', costo: 0, subtotal: 2000, faltaParaGratis: 0, avance: 1 });
+  assert.deepEqual(b, { tipo: 'GRATIS', costo: 0, costoSinIva: 0, subtotal: 2000, faltaParaGratis: 0, avance: 1 });
   // cantidades multiplican; peso desconocido cuenta como ligero
   assert.equal(envioDelPedido([{ precio: 500, cantidad: 4, pesoKg: null }]).tipo, 'GRATIS');
   assert.equal(envioDelPedido(uno(2500, 30)).tipo, 'GRATIS');
   const c = envioDelPedido(uno(2500, 30.01));
-  assert.deepEqual(c, { tipo: 'A_COTIZAR', costo: 0, subtotal: 2500, faltaParaGratis: 0, avance: 1 });
+  assert.deepEqual(c, { tipo: 'A_COTIZAR', costo: 0, costoSinIva: 0, subtotal: 2500, faltaParaGratis: 0, avance: 1 });
   assert.equal(envioDelPedido(uno(100, 31)).tipo, 'A_COTIZAR');
-  assert.deepEqual(envioDelPedido([]), { tipo: 'COBRADO', costo: 0, subtotal: 0, faltaParaGratis: 2000, avance: 0 });
+  assert.deepEqual(envioDelPedido([]), { tipo: 'COBRADO', costo: 0, costoSinIva: 0, subtotal: 0, faltaParaGratis: 2000, avance: 0 });
+});
+
+// Regla de la duena (2026-12-11): los $199 de envio ya traen IVA.
+test('montos del pedido: el envio de $199 ya incluye IVA y la suma cuadra al centavo', () => {
+  assert.equal(COSTO_ENVIO_SIN_IVA, 171.55);
+  assert.equal(envioConIva(COSTO_ENVIO_SIN_IVA), 199);
+  assert.equal(envioConIva(0), 0);
+  // 250 x 1.16 = 290 + 199 = 489; IVA = 489 - 250 - 171.55 = 67.45
+  assert.deepEqual(montosDelPedido(250, COSTO_ENVIO_SIN_IVA), { subtotal: 250, envio: 171.55, envioConIva: 199, iva: 67.45, total: 489 });
+  // 1999.99 x 1.16 = 2319.99 + 199 = 2518.99
+  const casi = montosDelPedido(1999.99, envioDelPedido([{ precio: 1999.99, cantidad: 1 }]).costoSinIva);
+  assert.deepEqual(casi, { subtotal: 1999.99, envio: 171.55, envioConIva: 199, iva: 347.45, total: 2518.99 });
+  // desde 2,000: envio gratis
+  assert.deepEqual(montosDelPedido(2000, envioDelPedido([{ precio: 2000, cantidad: 1 }]).costoSinIva),
+    { subtotal: 2000, envio: 0, envioConIva: 0, iva: 320, total: 2320 });
+  for (const sub of [0.01, 5.15, 99.99, 250, 1234.57, 1999.99]) {
+    const m = montosDelPedido(sub, COSTO_ENVIO_SIN_IVA);
+    assert.equal(Math.round((m.subtotal + m.envio + m.iva) * 100) / 100, m.total, String(sub));
+    assert.equal(Math.round((m.total - 199) * 100) / 100, Math.round(sub * 1.16 * 100) / 100, String(sub));
+  }
 });
 
 test('envio del pedido: peso por confirmar (kg < 0) se cotiza', () => {

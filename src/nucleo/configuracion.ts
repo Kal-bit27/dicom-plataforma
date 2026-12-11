@@ -50,8 +50,10 @@ export const HORA_CORTE_ENVIO = 14; // pedidos pagados antes de las 2:00 pm sale
 // Si el pedido incluye una pieza de mas de 30 kg, el envio se cotiza aparte.
 export const MINIMO_ENVIO_GRATIS = 2000; // MXN, subtotal antes de IVA
 export const PESO_MAXIMO_ENVIO_GRATIS_KG = 30;
-// Confirmado por la duena el 2026-12-11.
-export const COSTO_ENVIO = 199; // MXN
+// Confirmado por la duena el 2026-12-11: el cliente paga exactamente $199 de
+// envio, con el IVA ya incluido (no 199 + IVA). En el pedido el envio se guarda
+// sin IVA (COSTO_ENVIO_SIN_IVA en entrega.ts) para desglosar el IVA.
+export const COSTO_ENVIO_CON_IVA = 199; // MXN, IVA incluido
 
 // Actualizacion desde DIBSA: lunes a viernes a las 9:00, 15:00 y 19:00, y el
 // sabado a las 9:00 y 13:00 (hora del centro de Mexico).

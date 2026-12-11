@@ -153,21 +153,22 @@ test('preferencia: si el IVA por pieza no cuadra con el total, un solo articulo 
 });
 
 test('preferencia: con envio, concepto "Envío" aparte y la suma es exactamente el total', async () => {
-  // 2 x 150 = 300 + envio 199 = 499 + IVA 79.84 = 578.84; por pieza 174 x 2 + 230.84 = 578.84
-  const pedido = pedidoBase({ envio: 199, iva: 79.84, total: 578.84 });
+  // 2 x 150 = 300 x 1.16 = 348 + envio 199 (IVA incluido) = 547; envio sin IVA 171.55,
+  // IVA 547 - 300 - 171.55 = 75.45; por pieza 174 x 2 + 199 = 547
+  const pedido = pedidoBase({ envio: 171.55, iva: 75.45, total: 547 });
   const { fn, llamadas } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ id: 'p', init_point: 'u' }) });
   await crearPreferencia(pedido, config, fn);
   const items = JSON.parse(String(llamadas[0].init?.body)).items;
   assert.deepEqual(items, [
     { id: '6205-2RSR', title: 'FAG 6205-2RSR', quantity: 2, unit_price: 174, currency_id: 'MXN' },
-    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 230.84, currency_id: 'MXN' },
+    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 199, currency_id: 'MXN' },
   ]);
 });
 
 test('preferencia: con envio y el IVA por pieza descuadrado, piezas juntas + "Envío" por el total exacto', async () => {
-  // 5 x 1.03 = 5.15 + 199 = 204.15 + IVA 32.66 = 236.81; por pieza daria 5.95 + 230.84 = 236.79
+  // 5 x 1.03 = 5.15 x 1.16 = 5.97 + 199 = 204.97 (IVA 28.27); por pieza daria 5.95 + 199 = 204.95
   const pedido = pedidoBase({
-    folio: 'P-3', subtotal: 5.15, envio: 199, iva: 32.66, total: 236.81,
+    folio: 'P-3', subtotal: 5.15, envio: 171.55, iva: 28.27, total: 204.97,
     renglones: [{ numero_de_parte: 'X1', marca: 'SKF', cantidad: 5, precio_unitario: 1.03 }],
   });
   const { fn, llamadas } = fetchFalso({ 'https://api.mercadopago.com/': () => Response.json({ id: 'p', init_point: 'u' }) });
@@ -175,7 +176,7 @@ test('preferencia: con envio y el IVA por pieza descuadrado, piezas juntas + "En
   const items = JSON.parse(String(llamadas[0].init?.body)).items;
   assert.deepEqual(items, [
     { id: 'P-3', title: 'Pedido P-3', quantity: 1, unit_price: 5.97, currency_id: 'MXN' },
-    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 230.84, currency_id: 'MXN' },
+    { id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: 199, currency_id: 'MXN' },
   ]);
 });
 
@@ -504,10 +505,13 @@ test('enviar correo: CORREO_PEDIDOS con varios buzones separados por comas', asy
 });
 
 test('correos: renglon de envio cobrado, gratis o por cotizar', () => {
-  const cobrado = correoConfirmacionCliente(pedidoBase({ envio: 199, iva: 79.84, total: 578.84 }));
-  assert.match(cobrado.texto, /Envío: \$199\.00/);
-  assert.match(cobrado.html, /Envío: \$199\.00/);
-  assert.match(cobrado.texto, /Total: \$578\.84/);
+  // 300 x 1.16 = 348 + 199 = 547: se ve Subtotal 300 + IVA 48 + Envio 199 (IVA incluido) = 547
+  const cobrado = correoConfirmacionCliente(pedidoBase({ envio: 171.55, iva: 75.45, total: 547 }));
+  for (const t of [cobrado.texto, cobrado.html]) {
+    assert.match(t, /Envío: \$199\.00 \(IVA incluido\)/);
+    assert.match(t, /IVA: \$48\.00/);
+    assert.match(t, /Total: \$547\.00/);
+  }
   assert.match(correoConfirmacionCliente(pedidoBase()).texto, /Envío: gratis/);
   const cotizar = correoConfirmacionCliente(pedidoBase({ envio_por_cotizar: true }));
   for (const t of [cotizar.texto, cotizar.html]) assert.match(t, /Envío por cotizar: un asesor te confirma el costo/);

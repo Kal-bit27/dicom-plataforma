@@ -2,6 +2,7 @@
 // dependencias. `fetchFn` se puede sustituir en las pruebas.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { IVA } from '../nucleo/configuracion.ts';
+import { envioConIva } from '../nucleo/entrega.ts';
 import { redondear } from '../nucleo/precios.ts';
 import type { ConfiguracionPagos } from './configuracion-pagos.ts';
 import type { Pedido } from './pedidos.ts';
@@ -52,16 +53,16 @@ async function errorDeMercadoPago(r: Response, accion: string): Promise<ErrorMer
 }
 
 // Articulos que se mandan a Mercado Pago, cobrando el IVA incluido.
-// Mercado Pago cobra suma(unit_price x quantity). El total del pedido se
-// calcula con el IVA sobre subtotal + envio, asi que redondear el IVA por pieza
-// puede dar unos centavos de diferencia. En ese caso las piezas se juntan en un
+// Mercado Pago cobra suma(unit_price x quantity). El total del pedido es
+// redondear(subtotal x 1.16) + envio con IVA ($199 exactos), asi que redondear
+// el IVA por pieza puede dar unos centavos de diferencia. En ese caso las piezas se juntan en un
 // solo articulo "Pedido FOLIO" por lo que falta para el total exacto: nunca se
 // cobra distinto del total guardado. Si hay envio, siempre va como concepto
 // "Envío" aparte.
 export function articulosDePreferencia(pedido: Pedido): ArticuloPreferencia[] {
   const total = redondear(pedido.total);
   const envio: ArticuloPreferencia[] = pedido.envio > 0
-    ? [{ id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: redondear(pedido.envio * (1 + IVA)), currency_id: 'MXN' }]
+    ? [{ id: 'ENVIO', title: 'Envío', quantity: 1, unit_price: envioConIva(pedido.envio), currency_id: 'MXN' }]
     : [];
   const piezas: ArticuloPreferencia[] = pedido.renglones.map((r) => ({
     id: r.numero_de_parte,

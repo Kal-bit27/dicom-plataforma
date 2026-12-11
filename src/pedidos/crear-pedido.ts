@@ -1,15 +1,16 @@
 // POST /api/pedidos: la pagina manda cliente, direccion, factura (opcional) y
 // las piezas del carrito (numero de parte, marca, cantidad). El servidor revisa
 // existencia y calcula todos los montos con el catalogo vigente: el navegador
-// nunca manda precios. Responde 201 {folio, subtotal, envio, envio_por_cotizar, iva, total}.
+// nunca manda precios. Responde 201 {folio, subtotal, envio, envio_con_iva,
+// envio_por_cotizar, iva, total}: `envio` va sin IVA (171.55) y `envio_con_iva`
+// es lo que paga el cliente ($199, IVA incluido); subtotal + envio + iva = total.
 //
 // Errores {error: "mensaje para el cliente"}:
 //   400 datos invalidos (con `campo`), 413 cuerpo de mas de 100 KB, 405 metodo,
 //   409 {error, renglones:[{numero_de_parte, marca, disponible, motivo}]} cuando
 //   una pieza no existe, no tiene existencia suficiente o solo se cotiza.
 import { randomBytes } from 'node:crypto';
-import { IVA } from '../nucleo/configuracion.ts';
-import { envioDelPedido } from '../nucleo/entrega.ts';
+import { envioDelPedido, montosDelPedido } from '../nucleo/entrega.ts';
 import { normalizarMarca, redondear } from '../nucleo/precios.ts';
 import type { ConfiguracionPagos } from '../pagos/configuracion-pagos.ts';
 import type { DatosFactura, DireccionEnvio, Pedido, RenglonPedido, RepositorioPedidos } from '../pagos/pedidos.ts';
@@ -238,12 +239,13 @@ async function crearPedido(request: Request, deps: DependenciasCrearPedido): Pro
   }
 
   // Montos: siempre del catalogo del servidor.
-  const subtotal = redondear(renglones.reduce((t, r) => t + r.precio_unitario * r.cantidad, 0));
   const costoTotal = redondear(renglones.reduce((t, r) => t + (r.costo_unitario ?? 0) * r.cantidad, 0));
   const calculo = envioDelPedido(renglones.map((r, i) => ({ precio: r.precio_unitario, cantidad: r.cantidad, pesoKg: pesos[i] })));
-  const envio = calculo.tipo === 'COBRADO' ? redondear(calculo.costo) : 0;
-  const iva = redondear((subtotal + envio) * IVA);
-  const total = redondear(subtotal + envio + iva);
+  // El envio de $199 ya trae IVA: total = piezas con IVA + 199 exactos.
+  const { subtotal, envio, envioConIva, iva, total } = montosDelPedido(
+    renglones.reduce((t, r) => t + r.precio_unitario * r.cantidad, 0),
+    calculo.tipo === 'COBRADO' ? calculo.costoSinIva : 0,
+  );
 
   const base: Omit<Pedido, 'folio'> = {
     nombre: s.nombre,
@@ -265,7 +267,7 @@ async function crearPedido(request: Request, deps: DependenciasCrearPedido): Pro
       const folio = nuevoFolio();
       if (await deps.repositorio.crear({ ...base, folio })) {
         return Response.json({
-          folio, subtotal, envio, envio_por_cotizar: base.envio_por_cotizar, iva, total,
+          folio, subtotal, envio, envio_con_iva: envioConIva, envio_por_cotizar: base.envio_por_cotizar, iva, total,
         }, { status: 201 });
       }
     }

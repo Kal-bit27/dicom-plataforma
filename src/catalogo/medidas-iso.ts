@@ -204,7 +204,9 @@ export type FamiliaIso = 'rigido' | 'angular' | 'angular2' | 'oscilante' | 'osci
   | 'esferico' | 'conico' | 'axial' | 'cilindrico' | 'agujas';
 type Familia = FamiliaIso;
 
-interface Serie { tabla: Tabla; familia: Familia; dMax?: number }
+// `proporcion` [D/d, B/d] solo sirve para estimar el tamano de series sin tabla
+// (medidasEstimadas); medidasIso nunca la usa.
+interface Serie { tabla?: Tabla; proporcion?: [number, number]; familia: Familia; dMax?: number }
 const serie = (t: Tabla, familia: Familia, dMax?: number): Serie => ({ tabla: t, familia, dMax });
 
 // Series de 2 cifras (designacion de 4 cifras: serie + codigo de agujero).
@@ -251,34 +253,57 @@ function agujeroPorCodigo(codigo: string): number {
 
 function buscar(s: Serie | undefined, d: number): [number, number] | undefined {
   if (!s || (s.dMax !== undefined && d > s.dMax)) return undefined;
-  return s.tabla.get(d);
+  return s.tabla?.get(d);
+}
+
+// Modo de lectura: 'exacto' (medidasIso: solo lo que esta en las tablas) o
+// 'estimado' (medidasEstimadas: tambien series sin tabla y agujeros fuera de
+// ella, con D y B aproximados).
+type Modo = 'exacto' | 'estimado';
+interface Lectura { medidas: MedidasIso; familia: Familia; exactas: boolean }
+
+// D y B de la serie para el agujero d: de la tabla si esta; si no (solo al
+// estimar), de la fila de agujero mas cercano escalada a d, o de la proporcion
+// de la serie.
+function filaDe(s: Serie | undefined, d: number, modo: Modo): { fila: [number, number]; exactas: boolean } | undefined {
+  if (!s || (s.dMax !== undefined && d > s.dMax)) return undefined;
+  const exacta = s.tabla?.get(d);
+  if (exacta) return { fila: exacta, exactas: true };
+  if (modo === 'exacto') return undefined;
+  if (s.tabla) {
+    if (s.familia === 'conico' && !EXTRAPOLABLE_CONICO.has(s.tabla)) return undefined;
+    let cercano = 0;
+    for (const k of s.tabla.keys()) if (!cercano || Math.abs(k - d) < Math.abs(cercano - d)) cercano = k;
+    const [D, B] = s.tabla.get(cercano)!;
+    return { fila: [D / cercano * d, B / cercano * d], exactas: false };
+  }
+  return s.proporcion ? { fila: [s.proporcion[0] * d, s.proporcion[1] * d], exactas: false } : undefined;
 }
 
 // Lo que sigue a la designacion base debe empezar con letra, "/" o "2" + sello
 // (o no haber nada).
 const sufijoValido = (resto: string) => resto === '' || /^[A-Z/]/.test(resto) || /^2(RS|HRS|RZ|ZR|Z|BRS|CS)/.test(resto);
 
+// Series de la designacion por numero de cifras (2: designacion de 4 cifras...).
+function seriesPorCifras(modo: Modo): Record<number, Record<string, Serie>> {
+  return modo === 'exacto' ? { 2: SERIES_2, 3: SERIES_3 } : { 2: SERIES_2, 3: SERIES_3_ESTIMACION, 4: SERIES_4_ESTIMACION };
+}
+
 // Designacion numerica (cifras + sufijo) -> medidas, o undefined si no es valida.
-function leerNumerica(cifras: string, resto: string): { medidas: MedidasIso; familia: Familia } | undefined {
+function leerNumerica(cifras: string, resto: string, modo: Modo = 'exacto'): Lectura | undefined {
   if (!sufijoValido(resto)) return undefined;
-  let s: Serie | undefined;
-  let fila: [number, number] | undefined;
-  let d: number;
   if (cifras.length === 3) {
     const f = MINIATURA.get(Number(cifras));
     if (!f) return undefined;
-    return { medidas: { d: Number(cifras[2]), D: f[0], B: f[1] }, familia: 'rigido' };
-  } else if (cifras.length === 4) {
-    s = SERIES_2[cifras.slice(0, 2)];
-    d = agujeroPorCodigo(cifras.slice(2));
-  } else if (cifras.length === 5) {
-    s = SERIES_3[cifras.slice(0, 3)];
-    d = agujeroPorCodigo(cifras.slice(3));
-  } else return undefined;
-  fila = buscar(s, d);
-  if (!s || !fila) return undefined;
+    return { medidas: { d: Number(cifras[2]), D: f[0], B: f[1] }, familia: 'rigido', exactas: true };
+  }
+  const largoSerie = cifras.length - 2;
+  const s = seriesPorCifras(modo)[largoSerie]?.[cifras.slice(0, largoSerie)];
+  const d = agujeroPorCodigo(cifras.slice(largoSerie));
+  const leida = filaDe(s, d, modo);
+  if (!s || !leida) return undefined;
   if (!SELLABLE.has(s.familia) && RE_SELLO.test(resto)) return undefined;
-  return { medidas: { d, D: fila[0], B: fila[1] }, familia: s.familia };
+  return { medidas: { d, D: leida.fila[0], B: leida.fila[1] }, familia: s.familia, exactas: leida.exactas };
 }
 
 // Prefijos que no cambian las medidas, y la familia a la que se permiten:
@@ -292,7 +317,7 @@ const PREFIJOS: [RegExp, Familia[]][] = [
   [/^(HR|4T)(?=3)/, ['conico']],
 ];
 
-function medidasNumericas(c: string): { medidas: MedidasIso; familia: Familia } | null {
+function medidasNumericas(c: string, modo: Modo = 'exacto'): Lectura | null {
   const m = /^(\d+)(.*)$/.exec(c);
   if (!m) return null;
   const [, cifras, resto] = m;
@@ -300,15 +325,15 @@ function medidasNumericas(c: string): { medidas: MedidasIso; familia: Familia } 
   // "63/28", "62/22-2RS": serie + agujero en mm despues de la diagonal.
   const diagonal = /^\/(\d+)(.*)$/.exec(resto);
   if (diagonal && (cifras.length === 2 || cifras.length === 3)) {
-    const s = cifras.length === 2 ? SERIES_2[cifras] : SERIES_3[cifras];
+    const s = seriesPorCifras(modo)[cifras.length]?.[cifras];
     if (!s) return null;
     const lecturas: [string, string][] = [[diagonal[1], diagonal[2]]];
     if (diagonal[1].endsWith('2') && RE_SELLO_DOBLE.test(diagonal[2])) lecturas.unshift([diagonal[1].slice(0, -1), '2' + diagonal[2]]);
     for (const [num, suf] of lecturas) {
-      const fila = buscar(s, Number(num));
-      if (!fila || !sufijoValido(suf)) continue;
+      const leida = filaDe(s, Number(num), modo);
+      if (!leida || !sufijoValido(suf)) continue;
       if (!SELLABLE.has(s.familia) && RE_SELLO.test(suf)) continue;
-      return { medidas: { d: Number(num), D: fila[0], B: fila[1] }, familia: s.familia };
+      return { medidas: { d: Number(num), D: leida.fila[0], B: leida.fila[1] }, familia: s.familia, exactas: leida.exactas };
     }
     return null;
   }
@@ -317,10 +342,10 @@ function medidasNumericas(c: string): { medidas: MedidasIso; familia: Familia } 
   // la de un solo sello (62052 + RS): "16012RS" es la 1601-2RS en pulgadas, no
   // una 16012-RS de la serie 160, y "6332Z" es la miniatura 633-2Z, no una 6332-Z.
   if (cifras.endsWith('2') && RE_SELLO_DOBLE.test(resto)) {
-    const conSello = leerNumerica(cifras.slice(0, -1), '2' + resto);
+    const conSello = leerNumerica(cifras.slice(0, -1), '2' + resto, modo);
     return conSello && SELLABLE.has(conSello.familia) ? conSello : null;
   }
-  return leerNumerica(cifras, resto) ?? null;
+  return leerNumerica(cifras, resto, modo) ?? null;
 }
 
 function medidasCilindrico(c: string): MedidasIso | null {
@@ -370,11 +395,11 @@ function medidasAgujas(c: string): MedidasIso | null {
 }
 
 // Designacion -> medidas y familia, o null si no es inequivoca.
-function leerIso(numeroDeParte: string): { medidas: MedidasIso; familia: Familia } | null {
+function leerIso(numeroDeParte: string): Lectura | null {
   const c = numeroDeParte.toUpperCase().replace(/[\s.\-]/g, '');
   if (!c) return null;
   if (/^\d/.test(c)) return medidasNumericas(c);
-  const conFamilia = (medidas: MedidasIso | null, familia: Familia) => (medidas ? { medidas, familia } : null);
+  const conFamilia = (medidas: MedidasIso | null, familia: Familia) => (medidas ? { medidas, familia, exactas: true } : null);
   if (/^(NUP|NU|NJ|NF|N)\d/.test(c)) return conFamilia(medidasCilindrico(c), 'cilindrico');
   if (/^(R?NA|NKI|NK|HK|BK)\d/.test(c)) return conFamilia(medidasAgujas(c), 'agujas');
   for (const [re, familias] of PREFIJOS) {
@@ -393,4 +418,145 @@ export function medidasIso(numeroDeParte: string): MedidasIso | null {
 // Familia de la designacion que da las medidas de medidasIso (null si no las da).
 export function familiaIso(numeroDeParte: string): FamiliaIso | null {
   return leerIso(numeroDeParte)?.familia ?? null;
+}
+
+// ---------- Tamano aproximado (para el envio) ----------
+// Regla de la duena (2026-12-11): una pieza sin peso conocido se cotiza solo si
+// es grande, no por ser cara. Para eso basta un tamano aproximado: se lee el
+// agujero tambien de series que no estan en las tablas, y D y B salen de la
+// tabla de la serie (fila de agujero mas cercano, escalada) o de proporciones
+// tipicas de la serie. Las precauciones contra falsos positivos son las mismas
+// de medidasIso (sufijo valido, sellos pegados, miniaturas, series en pulgadas).
+
+const proporcion = (D: number, B: number, familia: Familia): Serie => ({ proporcion: [D, B], familia });
+
+// Conicos: solo las series metricas cuyos numeros no chocan con conos y tazas en
+// pulgadas (33275, 33462...) se estiman fuera de la tabla.
+const EXTRAPOLABLE_CONICO = new Set<Tabla>([SERIE_302, SERIE_303, SERIE_313, SERIE_320, SERIE_322, SERIE_323]);
+
+// Proporciones [D/d, B/d] de la fila mas grande del catalogo de cada serie
+// (29240: 200 x 280 x 48; 81140: 200 x 250 x 37; NN3052: 260 x 400 x 104...).
+const SERIES_3_ESTIMACION: Record<string, Serie> = {
+  ...SERIES_3,
+  '718': serie(SERIE_18, 'angular'), '719': serie(SERIE_19, 'angular'),
+  '233': proporcion(2.1, 0.75, 'esferico'),
+  '292': proporcion(1.4, 0.24, 'axial'), '293': proporcion(1.7, 0.43, 'axial'), '294': proporcion(2.0, 0.61, 'axial'),
+  '811': proporcion(1.25, 0.19, 'axial'), '812': proporcion(1.35, 0.31, 'axial'),
+  '874': proporcion(2.1, 0.67, 'axial'), '893': proporcion(1.7, 0.55, 'axial'), '894': proporcion(2.1, 0.67, 'axial'),
+};
+const SERIES_4_ESTIMACION: Record<string, Serie> = {
+  '2344': proporcion(1.55, 0.65, 'axial'),   // 234422: 110 x 170 x 72
+};
+
+// Cilindricos: serie de la designacion (NU10.., NN30.., NNU49.., N19..) -> serie.
+const SERIES_CILINDRICO_ESTIMACION: Record<string, Serie> = {
+  '10': serie(SERIE_10, 'cilindrico'), '2': serie(SERIE_02, 'cilindrico'), '3': serie(SERIE_03, 'cilindrico'),
+  '4': serie(SERIE_04, 'cilindrico'), '22': serie(SERIE_22, 'cilindrico'), '23': serie(SERIE_23, 'cilindrico'),
+  '18': serie(SERIE_18, 'cilindrico'), '19': serie(SERIE_19, 'cilindrico'),
+  '29': proporcion(1.39, 0.23, 'cilindrico'), '30': proporcion(1.54, 0.4, 'cilindrico'),
+  '48': proporcion(1.25, 0.25, 'cilindrico'), '49': proporcion(1.39, 0.38, 'cilindrico'),
+  '50': proporcion(1.56, 0.76, 'cilindrico'),
+};
+// Agujas con aro interior fuera de la tabla (NA4836: 180 x 225 x 45).
+const SERIES_AGUJAS_ESTIMACION: Record<string, Serie> = {
+  '48': { tabla: SERIE_NA48, familia: 'agujas' }, '49': { tabla: SERIE_NA49, familia: 'agujas' },
+  '69': { tabla: SERIE_NA69, familia: 'agujas' },
+};
+// Serie de Timken para husillo (2MM9118, 3MM9320, 2MM213) -> serie de dimensiones.
+const SERIES_MM: Record<string, Tabla> = { '91': SERIE_10, '93': SERIE_19, '2': SERIE_02, '3': SERIE_03 };
+
+// Prefijos que no cambian el tamano y solo se aceptan al estimar.
+const PREFIJOS_ESTIMACION: [RegExp, Familia[]][] = [
+  ...PREFIJOS,
+  [/^(XCB|XCS)(?=7)/, ['angular']],
+  [/^SB(?=2[234])/, ['esferico']],     // McGill SB22220
+];
+
+const conSerie = (s: Serie | undefined, d: number, familia: Familia): Lectura | null => {
+  const leida = filaDe(s, d, 'estimado');
+  return leida ? { medidas: { d, D: leida.fila[0], B: leida.fila[1] }, familia, exactas: leida.exactas } : null;
+};
+const aproximada = (d: number, D: number, B: number, familia: Familia): Lectura =>
+  ({ medidas: { d, D, B }, familia, exactas: false });
+
+// "d" y "D" pegados (ZARN65125 = 65 x 125, ZKLF30802Z = 30 x 80 + 2Z): se toma
+// el exterior que deja un sufijo valido y queda entre 1.2 y 4 veces el agujero.
+function agujeroYExterior(cifras: string, resto: string): [number, number] | null {
+  const d = Number(cifras.slice(0, 2));
+  for (const largo of [3, 2]) {
+    const D = Number(cifras.slice(2, 2 + largo));
+    const suf = cifras.slice(2 + largo) + resto;
+    if (cifras.length >= 2 + largo && D >= 1.2 * d && D <= 4 * d && (suf === '' || /^[A-Z]/.test(suf) || /^2(RS|Z)/.test(suf))) return [d, D];
+  }
+  return null;
+}
+
+function leerEstimado(numeroDeParte: string): Lectura | null {
+  const c = numeroDeParte.toUpperCase().replace(/[\s.\-]/g, '');
+  if (!c) return null;
+  // Timken para husillo antes que las numericas: 2MM9118 no es una designacion de 4 cifras.
+  let m = /^\d?MMC?V?(91|93|2|3)(\d\d)(?!\d)(.*)$/.exec(c);
+  if (m) return sufijoValido(m[3]) ? conSerie(serie(SERIES_MM[m[1]], 'angular'), agujeroPorCodigo(m[2]), 'angular') : null;
+  if (/^\d/.test(c)) return medidasNumericas(c, 'estimado');
+  m = /^(NNU|NNCF|NNCL|NNC|NN|NCF|NJG|NUP|NU|NJ|NF|N)(\d{3,4})(.*)$/.exec(c);
+  if (m) {
+    if (!sufijoValido(m[3]) || RE_SELLO.test(m[3])) return null;
+    const cifras = m[2];
+    return conSerie(SERIES_CILINDRICO_ESTIMACION[cifras.slice(0, -2)], agujeroPorCodigo(cifras.slice(-2)), 'cilindrico');
+  }
+  // INA SL: SL18 29 48 = serie 29, agujero 48 x 5; SL04 130 PP = agujero 130 mm; SL05 032 E = 32 x 5.
+  m = /^SL(01|02|04|05|18|19)(\d\d)(\d\d)(?!\d)(.*)$/.exec(c);
+  if (m && SERIES_CILINDRICO_ESTIMACION[m[2]] && sufijoValido(m[4])) {
+    return conSerie(SERIES_CILINDRICO_ESTIMACION[m[2]], agujeroPorCodigo(m[3]), 'cilindrico');
+  }
+  m = /^SL0([45])(\d{3})(.*)$/.exec(c);
+  if (m && sufijoValido(m[3])) {
+    const d = m[1] === '5' ? Number(m[2]) * 5 : Number(m[2]);
+    return aproximada(d, 1.56 * d, 0.76 * d, 'cilindrico');   // de dos hileras, como la serie 50
+  }
+  m = /^R?NA(48|49|69)(\d\d)(.*)$/.exec(c);
+  if (m) {
+    if (!sufijoValido(m[3])) return null;
+    return conSerie(SERIES_AGUJAS_ESTIMACION[m[1]], agujeroPorCodigo(m[2]), 'agujas');
+  }
+  // Corona de agujas K Fw x D x B: medidas completas en el numero.
+  m = /^K(\d{1,3})X(\d{1,3})X(\d{1,3})(.*)$/.exec(c);
+  if (m && sufijoValido(m[4]) && Number(m[2]) > Number(m[1])) {
+    return { medidas: { d: Number(m[1]), D: Number(m[2]), B: Number(m[3]) }, familia: 'agujas', exactas: true };
+  }
+  m = /^NKI(\d{2,3})\/(\d{1,2})(.*)$/.exec(c);
+  if (m && sufijoValido(m[3])) return aproximada(Number(m[1]), 1.3 * Number(m[1]), Number(m[2]), 'agujas');
+  // Combinados de agujas y axiales (ZARN, ZARF) y axiales para husillo (ZKLN, ZKLF):
+  // agujero y exterior en el numero; la altura se toma igual a D - d (de mas).
+  m = /^(ZAR|ZKL)[NF](\d{4,5})(.*)$/.exec(c);
+  if (m) {
+    const dD = agujeroYExterior(m[2], m[3]);
+    return dD ? aproximada(dD[0], dD[1], dD[1] - dD[0], m[1] === 'ZAR' ? 'agujas' : 'axial') : null;
+  }
+  m = /^QJ([23])(\d\d)(?!\d)(.*)$/.exec(c);
+  if (m && sufijoValido(m[3])) return conSerie(serie(m[1] === '2' ? SERIE_02 : SERIE_03, 'angular'), agujeroPorCodigo(m[2]), 'angular');
+  for (const [re, familias] of PREFIJOS_ESTIMACION) {
+    const p = re.exec(c);
+    if (!p) continue;
+    const r = medidasNumericas(c.slice(p[0].length), 'estimado');
+    return r && familias.includes(r.familia) ? r : null;
+  }
+  return null;
+}
+
+export interface MedidasEstimadas extends MedidasIso {
+  familia: FamiliaIso;
+  exactas: boolean;   // true: D y B de las tablas (o del numero); false: aproximados
+}
+
+// Tamano de la pieza para decidir el envio: las medidas de medidasIso si las
+// hay (exactas), si no un aproximado. null si no se puede leer el agujero.
+export function medidasEstimadas(numeroDeParte: string): MedidasEstimadas | null {
+  const r = leerIso(numeroDeParte) ?? leerEstimado(numeroDeParte);
+  return r ? { ...r.medidas, familia: r.familia, exactas: r.exactas } : null;
+}
+
+// Agujero (mm) que se lee de la designacion, o null.
+export function agujeroDe(numeroDeParte: string): number | null {
+  return medidasEstimadas(numeroDeParte)?.d ?? null;
 }

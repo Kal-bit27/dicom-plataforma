@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { familiaIso, medidasIso } from '../src/catalogo/medidas-iso.ts';
+import { agujeroDe, familiaIso, medidasEstimadas, medidasIso } from '../src/catalogo/medidas-iso.ts';
 
 const m = (d: number, D: number, B: number) => ({ d, D, B });
 
@@ -206,4 +206,41 @@ test('sin falsos positivos', () => {
     'NN3010', 'NUTR45100', 'NKIS60', 'QJ224', 'B71914', '6082', '12062RS', '']) {
     assert.equal(medidasIso(np), null, np);
   }
+});
+
+// ---------- Tamano aproximado para el envio ----------
+
+test('agujeroDe: lee el agujero tambien de series sin tabla y fuera de ella', () => {
+  const casos: [string, number][] = [
+    ['6205-2RS', 25], ['62052RS', 25], ['B7005', 25], ['HCB71908-E-T-P4S', 40], ['23196CAMKE4', 480],
+    ['NU1088M1AC3', 440], ['NNU4934SKMSP', 170], ['N1924KM1SP', 120], ['SL182948', 240], ['SL045024PP', 120],
+    ['SL04170PPC3', 170], ['SL041302Z', 130], ['2MM9118WICRDUL', 90], ['2MM213WIDUL', 65], ['3MM9320WIDUL', 100],
+    ['QJ236N2MPA', 180], ['3322M', 110], ['SB22220W33SS', 100], ['29256E1MB', 280], ['81184M', 420],
+    ['89426M', 130], ['234422MSP', 110], ['51160MP', 300], ['16056M', 280], ['71848MPP5UL', 240],
+    ['230/500', 500], ['NA4860XL', 300], ['K220X230X42', 220], ['ZARN65125TVA', 65], ['ZKLN30622Z2AP', 30],
+    ['ZKLN901502Z', 90], ['ZKLF601452RS', 60], ['30244', 220], ['31328X', 140],
+  ];
+  for (const [np, d] of casos) assert.equal(agujeroDe(np), d, np);
+});
+
+test('agujeroDe: las mismas precauciones que medidasIso (pulgadas, sellos pegados, miniaturas)', () => {
+  // 1601-2RS en pulgadas; 633-2Z miniatura; conos y tazas en pulgadas (33275, 4368, 93825);
+  // 222S515 bipartido en pulgadas; 2MM sin serie conocida; sufijo que no es de rodamiento.
+  for (const np of ['16012RS', '6332Z', '33275', '33462', '4368', '93825', '8520', '222S515', 'MM135EX',
+    '72225C-907A2', '6205-12', 'UCP205', 'SL11916', 'NCF29']) {
+    assert.equal(agujeroDe(np), null, np);
+  }
+});
+
+test('medidasEstimadas: exactas con tablas, aproximadas fuera de ellas', () => {
+  assert.deepEqual(medidasEstimadas('6205'), { d: 25, D: 52, B: 15, familia: 'rigido', exactas: true });
+  assert.deepEqual(medidasEstimadas('HCB71908'), { d: 40, D: 62, B: 12, familia: 'angular', exactas: true });
+  assert.deepEqual(medidasEstimadas('K220X230X42'), { d: 220, D: 230, B: 42, familia: 'agujas', exactas: true });
+  const grande = medidasEstimadas('23196')!;
+  assert.equal(grande.exactas, false);
+  assert.equal(grande.familia, 'esferico');
+  assert.ok(grande.D > 700 && grande.B > 200, JSON.stringify(grande));   // real: 480 x 790 x 248
+  // medidasIso no cambia: sigue sin dar medidas que no estan en las tablas.
+  assert.equal(medidasIso('23196'), null);
+  assert.equal(medidasIso('HCB71908'), null);
 });

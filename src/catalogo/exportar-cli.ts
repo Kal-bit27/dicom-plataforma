@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname } from 'node:path';
 import { aplicarExistenciaIsb, columnasFaltantesDibsa, importarDibsa } from '../nucleo/importar-dibsa.ts';
 import { exportarCatalogo, type Medidas } from './exportar.ts';
+import type { MedidasEstimadas } from './medidas-iso.ts';
 
 // Un catalogo real trae mas de 30,000 piezas; menos de esto es un archivo cortado.
 const MINIMO_PIEZAS = 10_000;
@@ -34,6 +35,7 @@ if (Number.isNaN(fecha.getTime())) { console.error(`Fecha no valida: ${fechaIso}
 // Las medidas ISO son opcionales: si el modulo no existe o falla, se exporta sin ellas.
 let medidas: ((numeroDeParte: string) => Medidas | null) | undefined;
 let familia: ((numeroDeParte: string) => string | null) | undefined;
+let estimadas: ((numeroDeParte: string) => MedidasEstimadas | null) | undefined;
 let fallosMedidas = 0;
 try {
   const modulo = await import('./medidas-iso.ts');
@@ -45,6 +47,11 @@ try {
   familia = (np) => {
     try { return modulo.familiaIso(np); } catch { return null; }
   };
+  if (typeof modulo.medidasEstimadas === 'function') {
+    estimadas = (np) => {
+      try { return modulo.medidasEstimadas(np); } catch { return null; }
+    };
+  }
 } catch (e) {
   console.error(`Aviso: se exporta sin medidas ISO (${(e as Error).message})`);
 }
@@ -68,7 +75,7 @@ if (rutaIsb) {
 } else {
   console.error('Aviso: sin --isb, la existencia de ISB se toma del archivo de DIBSA');
 }
-const catalogo = exportarCatalogo(productos, { fecha, medidas, familia });
+const catalogo = exportarCatalogo(productos, { fecha, medidas, familia, estimadas });
 const piezas = catalogo.cat.length;
 if (piezas < MINIMO_PIEZAS) fallar(`salen solo ${piezas} piezas (minimo ${MINIMO_PIEZAS})`);
 if (existsSync(salida)) {
@@ -96,7 +103,7 @@ if (fallosMedidas) console.error(`Aviso: medidasIso fallo en ${fallosMedidas} nu
 
 // Resumen para revisar
 const porGrupo: Record<string, { piezas: number; cotizar: number }> = {};
-let cotizar = 0, conMedidas = 0, conPeso = 0;
+let cotizar = 0, conMedidas = 0, conPeso = 0, pesoPorConfirmar = 0;
 for (const r of catalogo.cat) {
   const g = catalogo.tipos[(r[2] as number | undefined) ?? 0][0];
   porGrupo[g] ??= { piezas: 0, cotizar: 0 };
@@ -104,11 +111,12 @@ for (const r of catalogo.cat) {
   if (r[11] === 1) { porGrupo[g].cotizar++; cotizar++; }
   if (((r[8] as number | undefined) ?? 0) > 0) conMedidas++;
   if (((r[9] as number | undefined) ?? 0) > 0) conPeso++;
+  if (((r[9] as number | undefined) ?? 0) < 0) pesoPorConfirmar++;
 }
 console.log(JSON.stringify({
   salida, bytes: Buffer.byteLength(json), fecha: catalogo.fecha, piezas: catalogo.cat.length,
   marcas: catalogo.marcas.length, tipos: catalogo.tipos.length, datos: catalogo.datos.length,
-  cotizar, conMedidas, conPeso, isb,
+  cotizar, conMedidas, conPeso, pesoPorConfirmar, isb,
   top: catalogo.top.map((i) => `${catalogo.marcas[catalogo.cat[i][1] as number]} ${catalogo.cat[i][0]}`),
   porGrupo,
 }, null, 2));

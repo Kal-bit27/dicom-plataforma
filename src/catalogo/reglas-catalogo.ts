@@ -180,11 +180,38 @@ export const MARCAS_BUJE_QD_TAPER = new Set(['OPTIBELT']);
 export const RE_CONCEPTO_NUMERO_DE_PARTE = /^(FLETE|ENVIO|ANTICIPO|CARGOPOR|CARGODE|GASTOS?|MANIOBRA|SERVICIO|COMISION|DESCUENTO)/;
 export const RE_CONCEPTO_DESCRIPCION = /\b(FLETES?|ENVIOS?|ANTICIPOS?|CARGOS? (POR|DE)|GASTOS?|MANIOBRAS?|SERVICIOS?|COMISION(ES)?)\b/;
 
-// ---------- Peso por confirmar (provisional) ----------
-// PROVISIONAL, pendiente de confirmar con la duena: una pieza sin peso conocido
-// cuyo precio de venta unitario (sin IVA) llega a este monto no cuenta como
-// ligera; se exporta con kg = PESO_POR_CONFIRMAR_KG y su envio se cotiza.
-export const PRECIO_MINIMO_PESO_POR_CONFIRMAR = 20_000;
+// ---------- Peso por confirmar ----------
+// Regla pedida por la duena el 2026-12-11: "aparte del precio fijate en el peso;
+// si es un balero muy pequenito que esta caro no importa, agregalo al carrito".
+// Una pieza sin peso conocido se exporta con kg = PESO_POR_CONFIRMAR_KG (envio
+// por cotizar) solo si por su tamano parece grande; si no, se vende normal.
+// (Antes: toda pieza sin peso de $20,000 o mas.) Ver pesoParaEnvio en exportar.ts.
+
+// a. Rodamientos: agujero desde el que se cotiza cuando D y B son aproximados.
+//    (Y siempre que el peso estimado pase de PESO_MAXIMO_ENVIO_GRATIS_KG.)
+export const AGUJERO_MINIMO_RODAMIENTO_GRANDE_MM = 150;
+// b. Chumaceras y soportes: agujero desde el que se cotiza.
+export const AGUJERO_MINIMO_CHUMACERA_GRANDE_MM = 110;
+export const GRUPOS_CHUMACERA = new Set<Grupo>(['chumacera', 'soporte']);
+// c. Ultimo recurso, cuando no se puede leer el tamano (conos y tazas en
+//    pulgadas, piezas sin designacion conocida): precio de venta sin IVA.
+export const PRECIO_MINIMO_PESO_POR_CONFIRMAR = 60_000;
+// d. Grupos ligeros por naturaleza: nunca se cotizan por esta regla, salvo
+//    cadena desde PRECIO_MINIMO_CADENA_POR_CONFIRMAR.
+export const GRUPOS_LIGEROS = new Set<Grupo>([
+  'reten', 'banda', 'lubricante', 'accesorio', 'manguito', 'inserto', 'rotula', 'seguidor', 'lineal',
+  'buje', 'cople', 'cadena',
+]);
+export const PRECIO_MINIMO_CADENA_POR_CONFIRMAR = 60_000;
+// e. Piezas largas: guias, flechas y husillos de 3 o 6 m (BAW40X6000,
+//    TKVD35G3HJLX6000, RS-2005-4G5X3000, TSWW20/4000) no caben en paqueteria
+//    aunque el grupo sea "ligero". Largo en mm al final del numero de parte,
+//    despues de X, LX o "-" con alguna cifra antes (RBS-5010 no es un largo),
+//    o despues de "/" con solo 1 o 2 cifras antes (3872/3820 y K2580/2520 son
+//    juegos de cono y taza). Bandas y cadenas no: se enrollan.
+export const LONGITUD_MINIMA_POR_CONFIRMAR_MM = 2500;
+export const RE_LONGITUD_MM = /\d.*(?:L?X|-)(\d{4})(?:L?$|-Z)|[A-Z]\d{1,2}\/(\d{4})$/;
+export const GRUPOS_SIN_LONGITUD = new Set<Grupo>(['banda', 'cadena']);
 
 // ---------- Chumaceras termoplasticas ----------
 export const DATO_CAJA_TERMOPLASTICA = 'Caja termoplástica';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   clasificar, exportarCatalogo, fechaParaMostrar, pesoAproximadoKg, type CatalogoV2, type RenglonCatalogo,
 } from '../src/catalogo/exportar.ts';
-import { familiaIso, medidasIso } from '../src/catalogo/medidas-iso.ts';
+import { familiaIso, medidasEstimadas, medidasIso } from '../src/catalogo/medidas-iso.ts';
 import { GRUPOS, GRUPO_POR_TIPO, PRECIO_MINIMO_PESO_POR_CONFIRMAR } from '../src/catalogo/reglas-catalogo.ts';
 import { importarDibsa, type ProductoDibsa } from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../src/nucleo/precios.ts';
@@ -334,18 +334,63 @@ test('bujes OPTIBELT (taper y QD): grupo buje y solo cotizar', () => {
   assert.deepEqual([buscar(c, 'SPZ1000').grupo, buscar(c, 'SPZ1000').cot], ['banda', 0]);
 });
 
-test('peso desconocido en pieza cara: kg = -1 (peso por confirmar)', () => {
-  const caro = PRECIO_MINIMO_PESO_POR_CONFIRMAR / calcularPrecio({ precioDibsa: 1, marca: 'SKF' }).precioVenta;
+// Precio de DIBSA que da ese precio de venta (sin IVA) con el factor de la marca.
+const dibsaPara = (venta: number, marca: string) => venta * 1.001 / calcularPrecio({ precioDibsa: 1, marca }).precioVenta;
+const ISO = { medidas: medidasIso, familia: familiaIso, estimadas: medidasEstimadas };
+
+test('peso desconocido: se cotiza la pieza grande, no la cara (regla de la duena, 2026-12-11)', () => {
+  const pieza = (numeroDeParte: string, marca: string, venta: number, extra: Partial<ProductoDibsa> = {}) =>
+    producto({ numeroDeParte, marca, precioDibsa: dibsaPara(venta, marca), existenciaTotal: 1, ...extra });
   const c = exportarCatalogo([
-    producto({ numeroDeParte: 'CARO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: caro * 1.01, existenciaTotal: 1 }),
-    producto({ numeroDeParte: 'BARATO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: caro * 0.98, existenciaTotal: 1 }),
-    producto({ numeroDeParte: '6205', marca: 'SKF', tipo: 'Rodamiento rígido de bolas', precioDibsa: caro * 2, existenciaTotal: 1 }),
-    producto({ numeroDeParte: 'POLEA1', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED', precioDibsa: caro * 2, existenciaTotal: 1 }),
-  ], { fecha: FECHA, medidas: medidasIso, familia: familiaIso });
-  assert.ok(buscar(c, 'CARO').precio >= PRECIO_MINIMO_PESO_POR_CONFIRMAR);
-  assert.equal(buscar(c, 'CARO').kg, -1);
-  assert.ok(buscar(c, 'BARATO').precio < PRECIO_MINIMO_PESO_POR_CONFIRMAR);
-  assert.equal(buscar(c, 'BARATO').kg, 0);
-  assert.equal(buscar(c, '6205').kg, 0.12);          // con peso conocido no cambia
-  assert.equal(buscar(c, 'POLEA1').kg, 0);           // se cotiza: sin precio
+    // a. Rodamientos: husillos de precision caros pero chicos se venden; un esferico de 480 mm se cotiza.
+    pieza('HCB71908-E-T-P4S', 'FAG', 25_000, { tipo: 'Rodamiento de bolas de contacto angular' }),
+    pieza('2MM9118WICRDUL', 'FAFNIR', 25_000, { tipo: 'Rodamiento de bolas de contacto angular' }),
+    pieza('ZKLF30802Z2AP', 'INA', 45_000, { tipo: 'Rodamiento axial de bolas de contacto angular para husillo' }),
+    pieza('23196CAMKE4', 'NSK', 10_000, { tipo: 'Rodamiento de rodillos esféricos' }),
+    pieza('29256E1MB', 'FAG', 15_000, { tipo: 'Rodamiento axial de rodillos esféricos' }),
+    pieza('QJ336N2MPA', 'FAG', 15_000, { tipo: 'Rodamiento de bolas de contacto de cuatro puntos' }),  // ~34 kg con tablas
+    pieza('NN3026KSPW33', 'ISB', 80_000, { tipo: 'Rodamiento de rodillos cilíndricos de dos hileras' }), // ~6 kg
+    // b. Chumaceras: por el agujero (110 mm o mas se cotiza).
+    pieza('UCP324', 'SNR', 5_000, { tipo: 'Chumacera de pedestal', medidas: { agujeroMm: 120 } }),
+    pieza('UCP320', 'ISB', 90_000, { tipo: 'Chumacera de pedestal', medidas: { agujeroMm: 100 } }),
+    pieza('LOE226-N-BF-L', 'FAG', 20_000, { categoria: 'CHUMACERA', descripcion: 'CHUMACERA FAG' }),
+    pieza('RAK111/16', 'FAFNIR', 70_000, { categoria: 'CHUMACERA', descripcion: 'CHUMACERA FAFNIR' }),
+    // c. Conos y tazas TIMKEN en pulgadas: solo por precio, desde $60,000.
+    pieza('HM237545', 'TIMKEN', 30_000, { tipo: 'Cono de rodamiento de rodillos cónicos' }),
+    pieza('HH932132', 'TIMKEN', 70_000, { tipo: 'Cono de rodamiento de rodillos cónicos' }),
+    pieza('OTRO-BARATO', 'SKF', 59_000, { categoria: 'OTROS', descripcion: 'OTRO SKF' }),
+    pieza('OTRO-CARO', 'SKF', 61_000, { categoria: 'OTROS', descripcion: 'OTRO SKF' }),
+    // d. Grupos ligeros: nunca, salvo cadena desde $60,000.
+    pieza('RETEN-CARO', 'SKF', 200_000, { categoria: 'RETEN', descripcion: 'RETEN SKF' }),
+    pieza('CADENA200-2C', 'TRANSLINK', 30_000, { categoria: 'CADENA', descripcion: 'CADENA', tipo: 'Cadena' }),
+    pieza('CADENA240-3C', 'TRANSLINK', 61_000, { categoria: 'CADENA', descripcion: 'CADENA', tipo: 'Cadena' }),
+    // e. Piezas largas (6 m), aunque sean de un grupo ligero o baratas.
+    pieza('BAW40X6000', 'CROMSTEEL', 5_000, { categoria: 'OTROS', descripcion: 'GUIA LINEAL', tipo: 'Guía lineal' }),
+    pieza('RBS-5010', 'KORTA', 23_000, { categoria: 'OTROS', descripcion: 'KORTA' }),                // no es un largo
+    pieza('3872/3820', 'TIMKEN', 30_000, { categoria: 'OTROS', descripcion: 'TIMKEN' }),            // juego cono/taza
+    // Con peso conocido no cambia; lo que solo se cotiza no lleva envio.
+    pieza('6205', 'SKF', 70_000, { tipo: 'Rodamiento rígido de bolas' }),
+    producto({ numeroDeParte: 'POLEA1', marca: 'SPEED', categoria: 'POLEA', descripcion: 'POLEA SPEED', precioDibsa: 1e6, existenciaTotal: 1 }),
+  ], { fecha: FECHA, ...ISO });
+  const kg = (np: string) => buscar(c, np).kg;
+  assert.ok(buscar(c, 'HCB71908-E-T-P4S').precio >= 25_000);
+  for (const np of ['HCB71908-E-T-P4S', '2MM9118WICRDUL', 'ZKLF30802Z2AP', 'NN3026KSPW33', 'UCP320', 'RAK111/16',
+    'HM237545', 'OTRO-BARATO', 'RETEN-CARO', 'CADENA200-2C', 'RBS-5010', '3872/3820', 'POLEA1']) {
+    assert.equal(kg(np), 0, `${np} se vende normal`);
+  }
+  for (const np of ['23196CAMKE4', '29256E1MB', 'QJ336N2MPA', 'UCP324', 'LOE226-N-BF-L', 'HH932132', 'OTRO-CARO',
+    'CADENA240-3C', 'BAW40X6000']) {
+    assert.equal(kg(np), -1, `${np} va con peso por confirmar`);
+  }
+  assert.equal(kg('6205'), 0.12);
+  assert.equal(PRECIO_MINIMO_PESO_POR_CONFIRMAR, 60_000);
+});
+
+test('peso desconocido sin medidas ISO: solo decide el precio (desde $60,000)', () => {
+  const c = exportarCatalogo([
+    producto({ numeroDeParte: '23196CAMKE4', marca: 'NSK', tipo: 'Rodamiento de rodillos esféricos', precioDibsa: dibsaPara(10_000, 'NSK'), existenciaTotal: 1 }),
+    producto({ numeroDeParte: 'HCB71908', marca: 'FAG', tipo: 'Rodamiento de bolas de contacto angular', precioDibsa: dibsaPara(61_000, 'FAG'), existenciaTotal: 1 }),
+  ], { fecha: FECHA });
+  assert.equal(buscar(c, '23196CAMKE4').kg, 0);
+  assert.equal(buscar(c, 'HCB71908').kg, -1);
 });
