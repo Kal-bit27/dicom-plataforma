@@ -7,7 +7,7 @@
 import { PESO_MAXIMO_ENVIO_GRATIS_KG } from '../nucleo/configuracion.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { claveDeBusqueda, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
-import { factorDeProducto, tipoAutomotriz } from '../nucleo/automotriz.ts';
+import { factorDeProducto, tipoAutomotriz, utilidadDeProducto } from '../nucleo/automotriz.ts';
 import { calcularPrecio, type DesglosePrecio } from '../nucleo/precios.ts';
 import { unirEquivalentes } from './equivalentes.ts';
 import { aplicarLargos, sumarCromsteel } from './largos.ts';
@@ -144,10 +144,13 @@ export function prepararProductos(productos: ProductoDibsa[]): ProductoDibsa[] {
   });
 }
 
-// Precio de una pieza preparada: factor de la marca, o 1 si es automotriz
-// (src/nucleo/automotriz.ts). Lo usan la pagina y el servidor.
+// Precio de una pieza preparada: factor de la marca y la utilidad general, o
+// factor 1 y la utilidad automotriz si es automotriz (src/nucleo/automotriz.ts).
+// Lo usan la pagina y el servidor.
 export function precioDeProducto(p: ProductoDibsa): DesglosePrecio {
-  return calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca, factor: factorDeProducto(p) });
+  return calcularPrecio({
+    precioDibsa: p.precioDibsa, marca: p.marca, factor: factorDeProducto(p), utilidad: utilidadDeProducto(p),
+  });
 }
 
 // cot del catalogo: 1 = se cotiza con un asesor; 2 = sin precio de DIBSA pero

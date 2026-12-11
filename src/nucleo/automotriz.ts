@@ -1,5 +1,5 @@
-// Refacciones automotrices: sin descuento de DIBSA (factor FACTOR_AUTOMOTRIZ,
-// despues la utilidad de siempre) y con un nombre de tipo propio.
+// Refacciones automotrices: sin descuento de DIBSA (factor FACTOR_AUTOMOTRIZ),
+// con su propia utilidad (UTILIDAD_AUTOMOTRIZ) y con un nombre de tipo propio.
 //
 // Es automotriz:
 // - toda pieza de LUK o RUVILLE;
@@ -9,7 +9,9 @@
 //   56x/57x/80x (mazas de rueda). Los de 4 y 5 cifras (51105, 30205, 22214)
 //   son rodamientos industriales; 618/500 lleva diagonal: tampoco.
 
-import { FACTOR_AUTOMOTRIZ, MARCAS_AUTOMOTRICES, MARCAS_CON_LINEA_AUTOMOTRIZ } from './configuracion.ts';
+import {
+  FACTOR_AUTOMOTRIZ, MARCAS_AUTOMOTRICES, MARCAS_CON_LINEA_AUTOMOTRIZ, UTILIDAD_AUTOMOTRIZ, UTILIDAD_POR_DEFECTO,
+} from './configuracion.ts';
 import { factorDeMarca, normalizarMarca } from './precios.ts';
 
 export interface PiezaConMarca { marca: string; numeroDeParte: string }
@@ -25,6 +27,11 @@ export function esAutomotriz(p: PiezaConMarca): boolean {
 // Factor para el costo: el automotriz o el de la marca.
 export function factorDeProducto(p: PiezaConMarca): number {
   return esAutomotriz(p) ? FACTOR_AUTOMOTRIZ : factorDeMarca(p.marca);
+}
+
+// Utilidad sobre el costo: la automotriz o la general.
+export function utilidadDeProducto(p: PiezaConMarca): number {
+  return esAutomotriz(p) ? UTILIDAD_AUTOMOTRIZ : UTILIDAD_POR_DEFECTO;
 }
 
 export const TIPO_KIT_DISTRIBUCION = 'Kit de distribución';

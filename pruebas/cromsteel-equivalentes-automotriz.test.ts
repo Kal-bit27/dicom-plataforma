@@ -4,13 +4,13 @@
 // 2. Codigos FAG repetidos (6205-2RSR-L038 = 6205-2RSR-C07 = 6205-2RSR; XL
 //    tampoco cuenta): una sola pieza con la existencia sumada.
 // 3. Automotriz (LuK, Ruville, FAG/INA de solo cifras): sin descuento de DIBSA,
-//    solo la utilidad; con nombre de tipo propio.
+//    con la utilidad automotriz (20 %, no la general de 25 %); con nombre de tipo propio.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { codigoUnificado, unirEquivalentes } from '../src/catalogo/equivalentes.ts';
 import { exportarCatalogo, type CatalogoV2 } from '../src/catalogo/exportar.ts';
 import { familiasInaDeCromsteel, sumarCromsteel } from '../src/catalogo/largos.ts';
-import { esAutomotriz, factorDeProducto } from '../src/nucleo/automotriz.ts';
+import { esAutomotriz, factorDeProducto, utilidadDeProducto } from '../src/nucleo/automotriz.ts';
 import { importarDibsa } from '../src/nucleo/importar-dibsa.ts';
 import { calcularPrecio } from '../src/nucleo/precios.ts';
 import { leerConfiguracionPagos } from '../src/pagos/configuracion-pagos.ts';
@@ -74,7 +74,8 @@ function renglon(c: CatalogoV2, parte: string, marca = 'INA') {
   };
 }
 const venta = (precioDibsa: number, marca: string) => calcularPrecio({ precioDibsa, marca }).precioVenta;
-const ventaSinDescuento = (precioDibsa: number) => calcularPrecio({ precioDibsa, marca: 'X', factor: 1 }).precioVenta;
+// Automotriz: DIBSA x 1.00 x 1.20.
+const ventaSinDescuento = (precioDibsa: number) => calcularPrecio({ precioDibsa, marca: 'X', factor: 1, utilidad: 0.2 }).precioVenta;
 const partes = (c: CatalogoV2, re: RegExp, marca = 'INA') => c.cat
   .filter((r) => c.marcas[r[1] as number] === marca).map((r) => r[0] as string).filter((p) => re.test(p)).sort();
 
@@ -181,12 +182,14 @@ test('automotriz: LuK, Ruville y FAG/INA de solo cifras (6 o mas); los demas no'
   }
   assert.equal(factorDeProducto({ marca: 'INA', numeroDeParte: '530033230' }), 1);
   assert.equal(factorDeProducto({ marca: 'INA', numeroDeParte: '51105' }), 0.7695);
+  assert.equal(utilidadDeProducto({ marca: 'LUK', numeroDeParte: '643343200' }), 0.2);
+  assert.equal(utilidadDeProducto({ marca: 'INA', numeroDeParte: '51105' }), 0.25);
 });
 
-test('automotriz: precio sin descuento (solo la utilidad) y nombre de tipo; el grupo no cambia', () => {
+test('automotriz: precio sin descuento con utilidad de 20 % y nombre de tipo; el grupo no cambia', () => {
   const c = exportar();
   const kit = renglon(c, '530033230')!;
-  assert.equal(kit.precio, 2004.69);   // 1603.75 x 1.25
+  assert.equal(kit.precio, 1924.5);   // 1603.75 x 1.00 x 1.20
   assert.deepEqual(kit.tipo, ['otros', 'Kit de distribución']);
   assert.equal(renglon(c, '531072910')!.precio, ventaSinDescuento(395.12));
   assert.deepEqual(renglon(c, '531072910')!.tipo, ['otros', 'Refacción automotriz']);
@@ -228,8 +231,8 @@ test('servidor: mismas piezas, precios y existencias que la pagina; acepta los o
     [84, renglon(c, 'W25H6LX6000')!.precio]);
   assert.equal(s.buscar('BAW25X6000', 'INA'), null);
   assert.equal(s.buscar('BAW25X6000', 'CROMSTEEL'), null);
-  // Kit automotriz INA: sin descuento.
-  assert.deepEqual([s.buscar('530033230', 'INA')?.precioVenta, s.buscar('530033230', 'INA')?.costo], [2004.69, 1603.75]);
+  // Kit automotriz INA: sin descuento, utilidad de 20 %.
+  assert.deepEqual([s.buscar('530033230', 'INA')?.precioVenta, s.buscar('530033230', 'INA')?.costo], [1924.5, 1603.75]);
 
   // Pedido por otro nombre: se cobra al precio de la pieza unida y se guarda con su codigo.
   const config = leerConfiguracionPagos({ MP_ACCESS_TOKEN: 'TEST-token', MP_WEBHOOK_SECRET: 's', URL_SITIO: 'https://dicom.mx' });
@@ -248,7 +251,7 @@ test('servidor: mismas piezas, precios y existencias que la pagina; acepta los o
   }), { config, repositorio, catalogo: s });
   const datos = await res.json() as { folio: string; subtotal: number };
   assert.equal(res.status, 201, JSON.stringify(datos));
-  assert.equal(datos.subtotal, Math.round((2 * fag.precioVenta + 2004.69) * 100) / 100);
+  assert.equal(datos.subtotal, Math.round((2 * fag.precioVenta + 1924.5) * 100) / 100);
   const pedido = await repositorio.buscarPorFolio(datos.folio);
   assert.deepEqual(pedido?.renglones.map((r) => r.numero_de_parte), ['62052RSR', '530033230']);
 });

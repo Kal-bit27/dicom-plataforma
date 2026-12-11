@@ -35,6 +35,10 @@ export const MARCAS_CON_LINEA_AUTOMOTRIZ = new Set(['FAG', 'INA']);
 // Utilidad sobre el costo, definida por la duena (25 %). Editable desde el panel.
 export const UTILIDAD_POR_DEFECTO = 0.25;
 export const UTILIDAD_ES_PROVISIONAL = false;
+// Utilidad de las refacciones automotrices (regla de la duena del 2026-12-11:
+// automotriz al 20 %, sin descuento). Precio = DIBSA x FACTOR_AUTOMOTRIZ x 1.20.
+// La usan igual la pagina y el servidor (precioDeProducto en exportar.ts).
+export const UTILIDAD_AUTOMOTRIZ = 0.20;
 
 // Marcas cuya existencia sale del inventario propio de DICOM (en CDMX) y no de
 // DIBSA. El precio sigue saliendo de DIBSA.
