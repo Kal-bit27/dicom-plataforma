@@ -22,6 +22,7 @@ import {
   RE_CONCEPTO_NUMERO_DE_PARTE, RE_LONGITUD_MM, RE_REDUCTOR, TOP_PEDIDOS, type Grupo, type ReglaTexto,
 } from './reglas-catalogo.ts';
 
+import { medidasDeTabla } from './medidas-tabla.ts';
 export interface Medidas { d: number; D: number; B: number }
 
 export interface OpcionesExportar {
@@ -188,6 +189,10 @@ export function medidasDe(
 ): Medidas {
   const propias = { d: p.medidas?.agujeroMm ?? 0, D: p.medidas?.exteriorMm ?? 0, B: p.medidas?.anchoMm ?? 0 };
   if (propias.d && propias.D && propias.B) return propias;
+  const deTabla = medidasDeTabla(p.marca, p.numeroDeParte);
+  if (deTabla && (deTabla.d || deTabla.D || deTabla.B)) {
+    return { d: deTabla.d || propias.d, D: deTabla.D || propias.D, B: deTabla.B || propias.B };
+  }
   if (grupo in RELLENO_POR_GRUPO && opciones.medidas && !esConoOTazaTimken(p)) {
     const codigo = p.codigoParaMedidas ?? p.numeroDeParte;
     const iso = opciones.medidas(codigo);
@@ -209,6 +214,8 @@ export function pesoParaEnvio(
 ): number {
   // Sin precio (solo se cotiza) no se vende en linea: el envio no aplica.
   if (p.pesoKg !== undefined && p.pesoKg !== 0) return precioVenta > 0 ? p.pesoKg : 0;
+  const kgTabla = medidasDeTabla(p.marca, p.numeroDeParte)?.kg ?? 0;
+  if (kgTabla > 0) return precioVenta > 0 ? kgTabla : 0;
   if (kgAproximado > 0) return kgAproximado;
   if (!(precioVenta > 0)) return 0;
   return esPiezaGrande(p, grupo, precioVenta, opciones) ? PESO_POR_CONFIRMAR_KG : 0;
