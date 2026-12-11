@@ -119,7 +119,8 @@ function variante(p){
 var PIE1='Foto de referencia del tipo de pieza',PIE2=PIE1;
 function galeria(p,mv){
  var fs=[],f1=X.fotoHtml(p,p.tipo+' '+mv),v=variante(p);
- if(f1.indexOf('<img')===0)fs.push({h:f1,pie:PIE1,alt:'Caja de marca'});
+ var fi=X.fotoInfo?X.fotoInfo(p):null,caja=!fi||!!fi.caja;
+ if(f1.indexOf('<img')===0&&(caja||!v))fs.push({h:f1,pie:PIE1,alt:caja?'Caja de marca':p.tipo});
  if(v)fs.push({h:'<img src="'+v[0]+'" alt="'+esc(p.tipo+' '+v[1]+', foto de referencia')+'" width="720" height="720" decoding="async">',pie:PIE2,alt:p.tipo+' '+v[1]});
  if(!fs.length)return '<figure class="pf">'+f1+'<figcaption><b>Fig. 1</b><span>'+PIE1+'</span></figcaption></figure>';
  if(fs.length===1)return '<figure class="pf">'+fs[0].h+'<figcaption><b>Fig. 1</b><span>'+fs[0].pie+'</span></figcaption></figure>';
@@ -380,7 +381,7 @@ X.V.p=function(prm){
  galeria(p,mv)+
  '<div class="pi">'+(lg?'<img class="blg" src="'+lg+'" alt="'+esc(mv)+'">':'<p class="mk"><i aria-hidden="true" style="background:'+X.color(p.marca)+'"></i>'+esc(mv)+'</p>')+
  '<h1 class="h1" id="h-prod" tabindex="-1">'+esc(p.parte)+'</h1>'+(termo?'<p class="tpl">Caja termoplástica con inserto (rodamiento) de acero inoxidable</p>':'')+'<p class="de">'+esc(X.desc(p))+'</p>'+precio+'<dl class="av">'+av+'</dl>'+compra+
- '<ul class="gar">'+(p.cot?'':'<li>'+(pesada?'El envío de esta pieza se cotiza aparte; un asesor te confirma el costo.':'Envío gratis en compras desde $2,000 antes de IVA.')+'</li>')+'<li>Factura CFDI 4.0 con tu pedido.</li><li>Pieza nueva, en su caja de marca.</li></ul></div>'+
+ '<ul class="gar">'+(p.cot?'':'<li>'+(pesada?'El envío de esta pieza se cotiza aparte; un asesor te confirma el costo.':(X.ENVIO_TXT||'Envío gratis en compras desde $2,000 antes de IVA.'))+'</li>')+'<li>Factura CFDI 4.0 con tu pedido.</li><li>Pieza nueva, en su caja de marca.</li></ul></div>'+
  '<div class="ficha"><h2 class="t">Ficha técnica</h2><div><dl class="sp">'+sp.map(function(x){return '<div><dt>'+esc(x[0])+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl></div></div>'+
  comoTrabaja(p)+
  carrusel('h-eq','La misma pieza en otras marcas',notaEq,rel.eq)+
