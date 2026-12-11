@@ -72,11 +72,12 @@ test('flechas: existencia del largo = la propia + lo que se corta de barras mas 
   const [p] = aplicarLargos(importarDibsa(CSV).productos).filter((x) => x.numeroDeParte === 'W20H6LX1000');
   // 6000 (CDMX 2, MTY 1) x 6 + 3000 (CDMX 1) x 3 + 2103 (TOLUCA 1) x 2 + 1385 (sin existencia) x 1
   assert.deepEqual([p.existencias.CDMX, p.existencias.MONTERREY, p.existencias.TOLUCA], [15, 6, 2]);
+  // En la pagina se suman ademas las 3 barras de 6 m de BAW20X6000 (CROMSTEEL) en CDMX.
   const c = exportar();
-  assert.deepEqual([renglon(c, 'W20H6LX1000')!.cdmx, renglon(c, 'W20H6LX1000')!.total], [15, 23]);
-  assert.deepEqual([renglon(c, 'W20H6LX2000')!.cdmx, renglon(c, 'W20H6LX2000')!.total], [7, 11]);
-  assert.deepEqual([renglon(c, 'W20H6LX3000')!.cdmx, renglon(c, 'W20H6LX3000')!.total], [5, 7]);
-  assert.deepEqual([renglon(c, 'W20H6LX6000')!.cdmx, renglon(c, 'W20H6LX6000')!.total], [2, 3]);
+  assert.deepEqual([renglon(c, 'W20H6LX1000')!.cdmx, renglon(c, 'W20H6LX1000')!.total], [15 + 18, 23 + 18]);
+  assert.deepEqual([renglon(c, 'W20H6LX2000')!.cdmx, renglon(c, 'W20H6LX2000')!.total], [7 + 9, 11 + 9]);
+  assert.deepEqual([renglon(c, 'W20H6LX3000')!.cdmx, renglon(c, 'W20H6LX3000')!.total], [5 + 6, 7 + 6]);
+  assert.deepEqual([renglon(c, 'W20H6LX6000')!.cdmx, renglon(c, 'W20H6LX6000')!.total], [2 + 3, 3 + 3]);
 });
 
 test('flechas: familia sin existencia no sale; sin barra de 6 m la base es la mas larga; pulgadas e inoxidable', () => {

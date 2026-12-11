@@ -233,8 +233,8 @@ test('lo mas pedido: la pieza con mas existencia en CDMX por regla; si falta, se
   const b = 'Rodamiento rígido de bolas';
   const c = exportarCatalogo([
     producto({ numeroDeParte: '62052RSRC3', marca: 'FAG', tipo: b, existenciaLocal: 0, existenciaTotal: 5 }),
-    producto({ numeroDeParte: '62052RSR', marca: 'FAG', tipo: b, existenciaLocal: 7, existenciaTotal: 7 }),
-    producto({ numeroDeParte: '62052RSRL038', marca: 'FAG', tipo: b, existenciaLocal: 9, existenciaTotal: 9 }),
+    producto({ numeroDeParte: '62052RSR', marca: 'FAG', tipo: b, existencias: { CDMX: 7 }, existenciaLocal: 7, existenciaTotal: 7 }),
+    producto({ numeroDeParte: '62052RSRL038', marca: 'FAG', tipo: b, existencias: { CDMX: 9 }, existenciaLocal: 9, existenciaTotal: 9 }),
     producto({ numeroDeParte: '6203', marca: 'SKF', tipo: b, existenciaLocal: 1, existenciaTotal: 1 }),
     producto({ numeroDeParte: '6203-2Z', marca: 'SKF', tipo: b, existenciaLocal: 4, existenciaTotal: 4 }),
     producto({ numeroDeParte: '6203-2RS', marca: 'SKF', tipo: b, existenciaLocal: 4, existenciaTotal: 6 }),  // empate: la primera
@@ -248,7 +248,8 @@ test('lo mas pedido: la pieza con mas existencia en CDMX por regla; si falta, se
   ], { fecha: FECHA });
   const top = c.top.map((i) => c.cat[i][0]);
   assert.equal(top.length, 8);
-  assert.deepEqual(top.slice(0, 3), ['62052RSRL038', '6203-2RS', 'NK25/16']);
+  // 62052RSR y 62052RSRL038 son la misma pieza (equivalentes.ts): 7 + 9 en CDMX.
+  assert.deepEqual(top.slice(0, 3), ['62052RSR', '6203-2RS', 'NK25/16']);
   assert.deepEqual(top.slice(3), ['6311', '6310', '6003', '6002', '6001']);
   assert.equal(new Set(c.top).size, 8);
 });

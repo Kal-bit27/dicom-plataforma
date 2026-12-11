@@ -22,6 +22,16 @@ export const FACTORES_POR_MARCA: Record<string, number> = {
   MARTIN: 1.1,
 };
 
+// Refacciones automotrices (regla de la duena del 2026-12-11: "en kits de
+// distribucion no tengo descuento en nada automotriz, entonces solo dale la
+// utilidad; LuK es automotriz, algunos FAG son automotrices"): factor 1, aunque
+// la marca sea FAG o INA. Ver src/nucleo/automotriz.ts.
+export const FACTOR_AUTOMOTRIZ = 1.0;
+export const MARCAS_AUTOMOTRICES = new Set(['LUK', 'RUVILLE']);
+// Marcas con una parte automotriz: la que tiene numero de parte de solo cifras
+// (6 o mas: kits 530..., tensores 531..., mazas 713... y 10xxxx).
+export const MARCAS_CON_LINEA_AUTOMOTRIZ = new Set(['FAG', 'INA']);
+
 // Utilidad sobre el costo, definida por la duena (25 %). Editable desde el panel.
 export const UTILIDAD_POR_DEFECTO = 0.25;
 export const UTILIDAD_ES_PROVISIONAL = false;

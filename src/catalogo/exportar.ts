@@ -7,8 +7,10 @@
 import { PESO_MAXIMO_ENVIO_GRATIS_KG } from '../nucleo/configuracion.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { claveDeBusqueda, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
-import { calcularPrecio } from '../nucleo/precios.ts';
-import { aplicarLargos } from './largos.ts';
+import { factorDeProducto, tipoAutomotriz } from '../nucleo/automotriz.ts';
+import { calcularPrecio, type DesglosePrecio } from '../nucleo/precios.ts';
+import { unirEquivalentes } from './equivalentes.ts';
+import { aplicarLargos, sumarCromsteel } from './largos.ts';
 import type { MedidasEstimadas } from './medidas-iso.ts';
 import {
   AGUJERO_MINIMO_CHUMACERA_GRANDE_MM, AGUJERO_MINIMO_RODAMIENTO_GRANDE_MM, DATO_CAJA_TERMOPLASTICA,
@@ -123,13 +125,29 @@ export function nombreDeCarro(numeroDeParte: string): string | null {
 }
 
 // Ajustes a la lista de productos antes de poner precios; los mismos para la
-// pagina (exportarCatalogo) y para el servidor (catalogoDesdeProductos).
+// pagina (exportarCatalogo) y para el servidor (catalogoDesdeProductos):
+// codigos FAG/INA equivalentes en una sola pieza (equivalentes.ts), barras de
+// CROMSTEEL sumadas a su flecha INA y largos publicables (largos.ts), nombre de
+// tipo de las refacciones automotrices y carros de guia con guiones.
 export function prepararProductos(productos: ProductoDibsa[]): ProductoDibsa[] {
-  return aplicarLargos(productos).map((p) => {
+  const unidos = unirEquivalentes(productos).productos;
+  return aplicarLargos(sumarCromsteel(unidos).productos).map((p) => {
+    // Automotriz: el tipo de la nomenclatura (Maza de rueda) se respeta.
+    const tipo = p.tipo ? null : tipoAutomotriz(p);
     const nombre = nombreDeCarro(p.numeroDeParte);
-    if (!nombre) return p;
-    return { ...p, numeroDeParte: nombre, otrosNombres: [p.numeroDeParte, ...p.otrosNombres] };
+    if (!nombre && !tipo) return p;
+    return {
+      ...p,
+      ...(tipo ? { tipo } : {}),
+      ...(nombre ? { numeroDeParte: nombre, otrosNombres: [p.numeroDeParte, ...p.otrosNombres] } : {}),
+    };
   });
+}
+
+// Precio de una pieza preparada: factor de la marca, o 1 si es automotriz
+// (src/nucleo/automotriz.ts). Lo usan la pagina y el servidor.
+export function precioDeProducto(p: ProductoDibsa): DesglosePrecio {
+  return calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca, factor: factorDeProducto(p) });
 }
 
 // cot del catalogo: 1 = se cotiza con un asesor; 2 = sin precio de DIBSA pero
@@ -290,7 +308,7 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
     const { grupo, nombre } = clasificar(p);
     const cot = tipoCotizacion(p, grupo);
     const medidas = medidasDe(p, grupo, opciones);
-    const precio = cot ? 0 : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca }).precioVenta;
+    const precio = cot ? 0 : precioDeProducto(p).precioVenta;
     return [{
       p, grupo, nombre, cot, medidas, precio,
       datos: datosDeFicha(p, grupo),

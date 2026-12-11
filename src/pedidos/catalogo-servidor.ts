@@ -4,13 +4,13 @@
 // servidor nunca vende algo que la pagina no muestra con precio, ni a otro precio.
 
 import {
-  clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, prepararProductos, tipoCotizacion,
+  clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, precioDeProducto, prepararProductos, tipoCotizacion,
   type Medidas,
 } from '../catalogo/exportar.ts';
 import type { MedidasEstimadas } from '../catalogo/medidas-iso.ts';
 import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { aplicarExistenciaIsb, importarDibsa, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
-import { calcularPrecio, normalizarMarca } from '../nucleo/precios.ts';
+import { normalizarMarca } from '../nucleo/precios.ts';
 
 export interface ProductoServidor {
   numeroDeParte: string;
@@ -75,7 +75,7 @@ export function catalogoDesdeProductos(
   const piezas = prepararProductos(productos).filter((p) => p.publicar === true && !esConceptoDeCobro(p)).map((p): ProductoServidor => {
     const { grupo } = clasificar(p);
     const cot = tipoCotizacion(p, grupo) !== 0;
-    const precio = cot ? null : calcularPrecio({ precioDibsa: p.precioDibsa, marca: p.marca });
+    const precio = cot ? null : precioDeProducto(p);
     const kg = pesoParaEnvio(p, grupo, pesoAproximadoKg(medidasDe(p, grupo, opciones), grupo), precio?.precioVenta ?? 0, opciones);
     return {
       numeroDeParte: p.numeroDeParte,

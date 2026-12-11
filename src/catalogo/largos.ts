@@ -133,6 +133,88 @@ function piezasDeFamilia(f: Familia): ProductoDibsa[] {
   return piezas;
 }
 
+// ---------- Chrome Steel -> INA (regla de la duena del 2026-12-11) ----------
+// "Todo lo que este como Chrome Steel, por ejemplo BAW25 x 6000, pasalo a
+// W25H6L 6000; suma esas existencias; publica solo el codigo de INA."
+// BAW<d>X<largo> es la misma barra que W<d>H6LX<largo>; en pulgadas,
+// BAWZ<pulgadas y fraccion>X<largo> es WZ<pulgadas><dieciseisavos>LX<largo>
+// (BAWZ3/4 = WZ012, BAWZ1 = WZ100, BAWZ11/4 = 1 1/4" = WZ104, BAWZ7/8 = WZ014;
+// comprobado con el archivo real: cada BAWZ cuesta 0.95 de su WZ, igual que BAW
+// frente a W). Cada renglon de CROMSTEEL entra a la familia INA como una barra
+// mas de ese largo, sin precio: el precio sale siempre de los renglones de INA
+// y la existencia se corta igual que la de INA. Si la familia INA no tiene
+// ningun renglon en el archivo, la barra no se publica (no se inventa precio).
+// Las demas formas (BAWRAZ, BAWRBZ) y las pulgadas que no se leen sin duda
+// (BAWZ15, BAWZ38, BAWZ9, BAWZ6) se quedan fuera. CROMSTEEL no se publica.
+export const MARCA_CROMSTEEL = 'CROMSTEEL';
+const RE_CROMSTEEL_MM = /^BAW(\d+)X(\d+)$/;
+// Pulgadas: entero de 1 a 4 y/o fraccion propia con denominador 2, 4, 8 o 16.
+const RE_CROMSTEEL_PULGADAS = /^BAWZ([1-4])?(?:(\d{1,2})\/(2|4|8|16))?X(\d+)$/;
+
+// Prefijos de familia INA posibles para un numero de CROMSTEEL (en orden de
+// preferencia) y el largo, o null si no es una flecha que se sepa leer.
+export function familiasInaDeCromsteel(numeroDeParte: string): { prefijos: string[]; largo: number } | null {
+  const np = numeroDeParte.trim().toUpperCase();
+  let m = RE_CROMSTEEL_MM.exec(np);
+  if (m) return Number(m[1]) > 0 && Number(m[2]) > 0 ? { prefijos: [`W${Number(m[1])}H6LX`, `W${Number(m[1])}LX`], largo: Number(m[2]) } : null;
+  m = RE_CROMSTEEL_PULGADAS.exec(np);
+  if (!m) return null;
+  const [, entero = '0', num, den, largo] = m;
+  if (num !== undefined && !(Number(num) > 0 && Number(num) < Number(den))) return null;
+  // BAWZ11/16 seria 11/16" o 1 1/16": no se adivina.
+  if (m[1] && num !== undefined && Number(`${entero}${num}`) < Number(den)) return null;
+  const dieciseisavos = num === undefined ? 0 : Number(num) * (16 / Number(den));
+  if (!(Number(entero) > 0 || dieciseisavos > 0) || !(Number(largo) > 0)) return null;
+  const codigo = `WZ${Number(entero)}${String(dieciseisavos).padStart(2, '0')}`;
+  return { prefijos: [`${codigo}LX`, `${codigo}H6LX`], largo: Number(largo) };
+}
+
+export interface ResultadoCromsteel {
+  productos: ProductoDibsa[];
+  sumados: { cromsteel: string; ina: string }[];   // BAW25X6000 -> W25H6LX6000
+  sinFamilia: string[];                             // equivalente leido, pero INA no tiene esa familia
+  sinEquivalente: string[];                         // forma que no se lee (BAWRAZ25X6000, BAWZ15X6000)
+}
+
+// Agrega cada renglon de CROMSTEEL (con existencia) a su familia INA como una
+// barra de ese largo sin precio. Se aplica antes de aplicarLargos. No modifica
+// la entrada.
+export function sumarCromsteel(productos: ProductoDibsa[]): ResultadoCromsteel {
+  const ina = new Map<string, ProductoDibsa>();   // prefijo -> primer renglon INA publicable
+  for (const p of productos) {
+    if (p.publicar !== true || p.marca !== 'INA') continue;
+    const x = familiaDe(p);
+    if (x && !ina.has(x.familia.prefijo)) ina.set(x.familia.prefijo, p);
+  }
+  const resultado: ResultadoCromsteel = { productos: [], sumados: [], sinFamilia: [], sinEquivalente: [] };
+  const barras: ProductoDibsa[] = [];
+  for (const p of productos) {
+    if (p.marca !== MARCA_CROMSTEEL) { resultado.productos.push(p); continue; }
+    resultado.productos.push(p);   // sigue sin publicarse (MARCAS_NO_PUBLICAR)
+    if (!(p.existenciaTotal > 0)) continue;
+    const eq = familiasInaDeCromsteel(p.numeroDeParte);
+    if (!eq) { resultado.sinEquivalente.push(p.numeroDeParte); continue; }
+    const prefijo = eq.prefijos.find((x) => ina.has(x));
+    if (!prefijo) { resultado.sinFamilia.push(p.numeroDeParte); continue; }
+    const numeroDeParte = `${prefijo}${eq.largo}`;
+    resultado.sumados.push({ cromsteel: p.numeroDeParte, ina: numeroDeParte });
+    barras.push({
+      ...ina.get(prefijo)!,
+      numeroDeParte,
+      clave: claveDeBusqueda(numeroDeParte),
+      precioDibsa: 0,
+      existencias: { ...p.existencias },
+      existenciaLocal: p.existenciaLocal,
+      existenciaTotal: p.existenciaTotal,
+      renglonesUnidos: 1,
+      otrosNombres: [],
+    });
+  }
+  // Al final: el renglon INA del mismo largo (si lo hay) sigue siendo el primero.
+  resultado.productos.push(...barras);
+  return resultado;
+}
+
 // Reemplaza cada familia de flechas y rieles por sus largos publicables (en el
 // lugar del primer renglon de la familia). Los demas productos quedan igual.
 export function aplicarLargos(productos: ProductoDibsa[]): ProductoDibsa[] {
