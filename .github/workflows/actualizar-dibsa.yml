@@ -12,9 +12,8 @@ on:
     - cron: '0 19 * * 6'    # 13:00 del sabado
   workflow_dispatch: {}      # tambien se puede correr a mano
 
-# Necesario para que el trabajo pueda guardar datos.json en el repositorio.
-permissions:
-  contents: write
+# Sin permisos por defecto; el trabajo pide solo los que necesita.
+permissions: {}
 
 # Una sola actualizacion a la vez: si se lanza otra (a mano o por horario)
 # mientras una corre, espera a que termine; la que corre no se cancela.
@@ -25,12 +24,18 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Necesario para que el trabajo pueda guardar datos.json en el repositorio.
+    permissions:
+      contents: write
     steps:
+      # Las acciones van fijas por commit (SHA) y no por etiqueta: una etiqueta
+      # se puede mover a otro codigo. Para actualizar: git ls-remote de la accion.
       # 1. Bajar el codigo del repositorio.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # 2. Instalar Node 22 (corre TypeScript directo, sin dependencias).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -38,6 +43,7 @@ jobs:
       - name: Descargar stock.csv
         run: |
           curl --fail --retry 3 --silent --show-error \
+            --proto '=https' --tlsv1.2 --max-filesize 52428800 --max-time 120 \
             -o "$RUNNER_TEMP/stock.csv" \
             https://dibsamexico.com/wp-content/stock.csv
 
@@ -45,6 +51,7 @@ jobs:
       - name: Descargar stock-i.csv (ISB)
         run: |
           curl --fail --retry 3 --silent --show-error \
+            --proto '=https' --tlsv1.2 --max-filesize 52428800 --max-time 120 \
             -o "$RUNNER_TEMP/stock-isb.csv" \
             https://italiarodamientos.com/wp-content/stock-i.csv
 
@@ -70,12 +77,19 @@ jobs:
       # 6. Generar el catalogo del sitio a partir de los dos archivos. El exportador
       #    falla sin tocar datos.json si al archivo de DIBSA le faltan columnas
       #    (ID_PRODUCTO, MARCA, PRECIO_UNITARIO, sucursales), si salen menos de
-      #    10,000 piezas o menos del 70 % de las que habia.
+      #    10,000 piezas o menos del 70 % de las que habia, si mas del 0.5 % de
+      #    los renglones traen datos no validos (precio menor a $1, existencia
+      #    mayor a 100,000) o si mas del 2 % de las piezas bajan a menos de la
+      #    mitad de su precio. Si falla, el trabajo se marca en rojo, GitHub
+      #    avisa por correo y el paso 7 no corre: el sitio sigue con el catalogo
+      #    anterior. Ver docs/seguridad.md.
       - name: Generar sitio/datos.json
         run: node src/catalogo/exportar-cli.ts "$RUNNER_TEMP/stock.csv" sitio/datos.json --isb "$RUNNER_TEMP/stock-isb.csv"
 
-      # 7. Guardar y subir datos.json solo si cambio.
+      # 7. Guardar y subir datos.json solo si cambio (y solo si todo lo anterior
+      #    salio bien).
       - name: Guardar cambios
+        if: success()
         run: |
           if git diff --quiet -- sitio/datos.json; then
             echo "Sin cambios en el catalogo."

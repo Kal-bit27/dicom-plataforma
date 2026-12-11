@@ -100,7 +100,7 @@ export interface ProductoDibsa {
 export interface ResultadoImportacion {
   productos: ProductoDibsa[];
   renglonesLeidos: number;
-  descartados: { renglon: number; motivo: string }[];
+  descartados: { renglon: number; motivo: string; numeroDeParte?: string }[];
   repetidosUnidos: number;
 }
 
@@ -108,7 +108,24 @@ const entero = (v: string) => { const n = Math.trunc(Number(v)); return Number.i
 // Cantidad con separador de miles y relleno: "   1,723.00" -> 1723.
 const cantidad = (v: string) => entero(v.replace(/[\s,]/g, ''));
 
-export function importarDibsa(textoCsv: string): ResultadoImportacion {
+// Limites de cordura para los archivos de terceros: un archivo con errores (o
+// alterado) llego a traer 6208-2RS a $0.01 con 100,000,049 piezas. Un renglon
+// fuera de estos limites se descarta entero: no se recorta al limite, porque
+// la cifra no es confiable.
+// - En el archivo real hay piezas legitimas de menos de $5 (balas de $1.92,
+//   arandelas de $3.46, candados de cadena), pero solo 4 renglones de menos de
+//   $1 y ninguno es una pieza con ese precio real (base de chumacera a $0.54).
+// - La mayor existencia real en una sucursal es de 42,189 piezas.
+export const PRECIO_MINIMO_DIBSA = 1;
+export const EXISTENCIA_MAXIMA_POR_SUCURSAL = 100_000;
+
+export interface LimitesImportacion {
+  precioMinimo?: number;             // precio de DIBSA en pesos
+  existenciaMaxima?: number;         // por sucursal (y en el archivo de ISB)
+}
+
+export function importarDibsa(textoCsv: string, limites: LimitesImportacion = {}): ResultadoImportacion {
+  const { precioMinimo = PRECIO_MINIMO_DIBSA, existenciaMaxima = EXISTENCIA_MAXIMA_POR_SUCURSAL } = limites;
   const filas = leerCsv(textoCsv);
   const porLlave = new Map<string, ProductoDibsa>();
   const descartados: ResultadoImportacion['descartados'] = [];
@@ -119,10 +136,14 @@ export function importarDibsa(textoCsv: string): ResultadoImportacion {
     const marca = normalizarMarca(f.MARCA ?? '');
     const precioDibsa = Number(f.PRECIO_UNITARIO);
     if (!numeroDeParte || !marca) return void descartados.push({ renglon: i + 2, motivo: 'Sin numero de parte o marca' });
-    if (!(precioDibsa > 0)) return void descartados.push({ renglon: i + 2, motivo: 'Precio no valido' });
+    if (!(precioDibsa > 0)) return void descartados.push({ renglon: i + 2, motivo: 'Precio no valido', numeroDeParte });
+    if (precioDibsa < precioMinimo) return void descartados.push({ renglon: i + 2, motivo: `Precio menor a $${precioMinimo}`, numeroDeParte });
 
     const existencias: Record<string, number> = {};
     for (const s of SUCURSALES) existencias[s] = entero(f[s] ?? '0');
+    if (SUCURSALES.some((s) => existencias[s] > existenciaMaxima)) {
+      return void descartados.push({ renglon: i + 2, motivo: `Existencia mayor a ${existenciaMaxima} en una sucursal`, numeroDeParte });
+    }
     const descripcion = (f.DESCRIPCION ?? '').trim();
     const nom = leerNomenclatura(numeroDeParte, marca, categoriaDe(descripcion), descripcion);
     // Se une por numero de parte exacto ("62/28" y "6228" son piezas distintas),
@@ -204,7 +225,9 @@ export interface ResultadoExistenciaIsb {
   soloEnIsbConExistencia: number;
 }
 
-export function aplicarExistenciaIsb(productos: ProductoDibsa[], textoCsvIsb: string): ResultadoExistenciaIsb {
+export function aplicarExistenciaIsb(
+  productos: ProductoDibsa[], textoCsvIsb: string, existenciaMaxima = EXISTENCIA_MAXIMA_POR_SUCURSAL,
+): ResultadoExistenciaIsb {
   const filas = leerCsv(textoCsvIsb);
   if (!filas.length || !('ID_PRODUCTO' in filas[0]) || !('EXISTENCIA' in filas[0])) {
     throw new Error('El archivo de ISB no trae las columnas ID_PRODUCTO y EXISTENCIA');
@@ -214,7 +237,9 @@ export function aplicarExistenciaIsb(productos: ProductoDibsa[], textoCsvIsb: st
     if (!MARCAS_INVENTARIO_PROPIO.has(normalizarMarca(f.MARCA ?? ''))) continue;
     const id = (f.ID_PRODUCTO ?? '').trim().toUpperCase();
     if (!id) continue;
-    exactos.set(id, Math.max(exactos.get(id) ?? 0, cantidad(f.EXISTENCIA ?? '')));
+    // Una existencia fuera del limite no es confiable: cuenta como 0.
+    const n = cantidad(f.EXISTENCIA ?? '');
+    exactos.set(id, Math.max(exactos.get(id) ?? 0, n > existenciaMaxima ? 0 : n));
   }
   if (!exactos.size) throw new Error('El archivo de ISB no trae renglones de la marca ISB');
   const niveles = NIVELES_CRUCE_ISB.map((llave) => {

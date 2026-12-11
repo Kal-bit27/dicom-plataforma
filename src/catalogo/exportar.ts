@@ -323,3 +323,29 @@ export function exportarCatalogo(productos: ProductoDibsa[], opciones: OpcionesE
 
   return { v: 2, fecha: fechaParaMostrar(opciones.fecha), marcas, tipos, datos, top, cat };
 }
+
+// Piezas (marca + numero de parte) con precio en los dos catalogos cuyo precio
+// nuevo es menor que `proporcion` del anterior. Sirve para no publicar un
+// archivo de DIBSA con precios desplomados por error.
+export function bajadasDePrecio(
+  anterior: Pick<CatalogoV2, 'marcas' | 'cat'>, nuevo: Pick<CatalogoV2, 'marcas' | 'cat'>, proporcion = 0.5,
+): { comparadas: number; bajadas: { pieza: string; antes: number; ahora: number }[] } {
+  const precios = (c: Pick<CatalogoV2, 'marcas' | 'cat'>) => {
+    const m = new Map<string, number>();
+    for (const r of c.cat) {
+      const precio = r[3];
+      if (typeof precio === 'number' && precio > 0) m.set(`${c.marcas[r[1] as number]} ${r[0]}`, precio);
+    }
+    return m;
+  };
+  const antes = precios(anterior);
+  let comparadas = 0;
+  const bajadas: { pieza: string; antes: number; ahora: number }[] = [];
+  for (const [pieza, ahora] of precios(nuevo)) {
+    const previo = antes.get(pieza);
+    if (previo === undefined) continue;
+    comparadas++;
+    if (ahora < previo * proporcion) bajadas.push({ pieza, antes: previo, ahora });
+  }
+  return { comparadas, bajadas };
+}

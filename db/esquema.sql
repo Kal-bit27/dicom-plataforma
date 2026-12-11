@@ -99,9 +99,11 @@ create rule bitacora_sin_borrados as on delete to bitacora_inventario do instead
 
 -- Ajuste manual seguro: se escribe la existencia NUEVA y se indica la que se
 -- esta viendo. Si otra venta la cambio mientras tanto, el ajuste se rechaza.
+-- Solo la llama el servidor (ver los permisos al final de este archivo).
 create function ajustar_inventario(
   p_producto bigint, p_esperada integer, p_nueva integer, p_motivo text, p_usuario text
-) returns void language plpgsql as $$
+) returns void language plpgsql
+security definer set search_path = pg_catalog, public as $$
 declare v_actual integer;
 begin
   select cantidad into v_actual from inventario_propio where producto_id = p_producto for update;
@@ -202,3 +204,49 @@ create table solicitudes_entrega (
   atendida     boolean not null default false,
   creado       timestamptz not null default now()
 );
+
+-- Seguridad. En Supabase la clave publica (rol anon) y los usuarios con sesion
+-- (rol authenticated) pueden consultar la base directamente por la API. Sin
+-- esto, cualquiera con la clave publica podria leer los datos de los clientes,
+-- marcar pedidos como pagados o cambiar precios. Por eso:
+-- 1. Todas las tablas llevan seguridad por renglon (RLS) y NINGUNA regla
+--    (policy) para anon ni authenticated: esos roles no ven ni cambian nada.
+--    El servidor usa service_role, que se salta RLS.
+-- 2. Se les quitan ademas los permisos sobre tablas, secuencias y funciones.
+-- 3. ajustar_inventario solo la puede llamar el servidor.
+-- Si se agrega una tabla nueva, agregarla aqui tambien.
+alter table configuracion        enable row level security;
+alter table marcas               enable row level security;
+alter table designaciones        enable row level security;
+alter table productos            enable row level security;
+alter table existencias_dibsa    enable row level security;
+alter table inventario_propio    enable row level security;
+alter table bitacora_inventario  enable row level security;
+alter table sincronizaciones     enable row level security;
+alter table clientes             enable row level security;
+alter table perfiles_fiscales    enable row level security;
+alter table pedidos              enable row level security;
+alter table pedido_renglones     enable row level security;
+alter table solicitudes_entrega  enable row level security;
+
+revoke execute on function ajustar_inventario(bigint, integer, integer, text, text) from public;
+
+-- anon y authenticated existen en Supabase; en un PostgreSQL normal no, y el
+-- archivo debe poder cargarse igual.
+do $$
+declare v_rol text;
+begin
+  foreach v_rol in array array['anon', 'authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = v_rol) then
+      execute format('revoke all on all tables in schema public from %I', v_rol);
+      execute format('revoke all on all sequences in schema public from %I', v_rol);
+      execute format('revoke all on all functions in schema public from %I', v_rol);
+      execute format('alter default privileges in schema public revoke all on tables from %I', v_rol);
+      execute format('alter default privileges in schema public revoke all on sequences from %I', v_rol);
+      execute format('alter default privileges in schema public revoke all on functions from %I', v_rol);
+    end if;
+  end loop;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function ajustar_inventario(bigint, integer, integer, text, text) to service_role;
+  end if;
+end $$;

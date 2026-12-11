@@ -1,21 +1,28 @@
 // Uso: node src/catalogo/exportar-cli.ts <stock.csv> [salida=sitio/datos.json] [fechaISO=ahora] [--isb <stock-isb.csv>] [--forzar]
 //
-// Antes de escribir revisa que el archivo de DIBSA este completo; si no, termina
-// con error y la salida anterior queda intacta:
+// Antes de escribir revisa que el archivo de DIBSA este completo y sea creible;
+// si no, termina con error y la salida anterior queda intacta:
 // - trae las columnas ID_PRODUCTO, MARCA, PRECIO_UNITARIO y todas las sucursales;
 // - salen al menos MINIMO_PIEZAS piezas;
+// - se descartan por datos no validos (precio menor al minimo, existencia fuera
+//   de rango...) a lo mas PROPORCION_MAXIMA_DESCARTADOS de los renglones;
 // - si la salida ya existe, salen al menos PROPORCION_MINIMA de las piezas que
-//   tenia (--forzar se salta solo esta revision).
+//   tenia, y a lo mas PROPORCION_MAXIMA_BAJADAS de las piezas que estan en los
+//   dos catalogos bajan de precio a menos de PROPORCION_BAJADA del anterior.
+// --forzar se salta estas tres ultimas revisiones (no las dos primeras).
 // Escribe a un archivo temporal y lo renombra al final.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { aplicarExistenciaIsb, columnasFaltantesDibsa, importarDibsa } from '../nucleo/importar-dibsa.ts';
-import { exportarCatalogo, type Medidas } from './exportar.ts';
+import { bajadasDePrecio, exportarCatalogo, type CatalogoV2, type Medidas } from './exportar.ts';
 import type { MedidasEstimadas } from './medidas-iso.ts';
 
 // Un catalogo real trae mas de 30,000 piezas; menos de esto es un archivo cortado.
 const MINIMO_PIEZAS = 10_000;
 const PROPORCION_MINIMA = 0.7;
+const PROPORCION_MAXIMA_DESCARTADOS = 0.005;
+const PROPORCION_BAJADA = 0.5;
+const PROPORCION_MAXIMA_BAJADAS = 0.02;
 
 const argumentos = process.argv.slice(2);
 const posForzar = argumentos.indexOf('--forzar');
@@ -65,7 +72,8 @@ const textoDibsa = readFileSync(ruta, 'utf8');
 const faltantes = columnasFaltantesDibsa(textoDibsa);
 if (faltantes.length) fallar(`al archivo de DIBSA le faltan las columnas ${faltantes.join(', ')}`);
 
-let { productos } = importarDibsa(textoDibsa);
+const importacion = importarDibsa(textoDibsa);
+let { productos } = importacion;
 let isb: Omit<ReturnType<typeof aplicarExistenciaIsb>, 'productos'> | null = null;
 if (rutaIsb) {
   const { productos: conIsb, ...resumenIsb } = aplicarExistenciaIsb(productos, readFileSync(rutaIsb, 'utf8'));
@@ -78,15 +86,37 @@ if (rutaIsb) {
 const catalogo = exportarCatalogo(productos, { fecha, medidas, familia, estimadas });
 const piezas = catalogo.cat.length;
 if (piezas < MINIMO_PIEZAS) fallar(`salen solo ${piezas} piezas (minimo ${MINIMO_PIEZAS})`);
+// Revisiones que --forzar se salta: cada una nombra la regla y da ejemplos.
+const ejemplos = (lista: string[]) => `${lista.slice(0, 5).join('; ')}${lista.length > 5 ? '; ...' : ''}`;
+const revisar = (malo: boolean, mensaje: string) => {
+  if (!malo) return;
+  if (!forzar) fallar(`${mensaje}. Si es correcto, vuelve a correr con --forzar`);
+  console.error(`Aviso (--forzar): ${mensaje}`);
+};
+const { descartados, renglonesLeidos } = importacion;
+if (descartados.length) {
+  const lista = descartados.map((d) => `renglon ${d.renglon} ${d.numeroDeParte ?? ''} (${d.motivo})`);
+  revisar(descartados.length > renglonesLeidos * PROPORCION_MAXIMA_DESCARTADOS,
+    `regla de renglones no validos: se descartan ${descartados.length} de ${renglonesLeidos} renglones del archivo de DIBSA `
+    + `(maximo ${PROPORCION_MAXIMA_DESCARTADOS * 100} %), por ejemplo: ${ejemplos(lista)}`);
+  console.error(`Aviso: ${descartados.length} renglones descartados del archivo de DIBSA: ${ejemplos(lista)}`);
+}
 if (existsSync(salida)) {
-  let anteriores = 0;
+  let anterior: Partial<CatalogoV2> | null = null;
   try {
-    anteriores = (JSON.parse(readFileSync(salida, 'utf8')) as { cat?: unknown[] }).cat?.length ?? 0;
+    anterior = JSON.parse(readFileSync(salida, 'utf8')) as Partial<CatalogoV2>;
   } catch {
     console.error(`Aviso: ${salida} no se pudo leer; no se compara con la salida anterior`);
   }
-  if (piezas < anteriores * PROPORCION_MINIMA && !forzar) {
-    fallar(`salen ${piezas} piezas y antes habia ${anteriores} (menos del ${PROPORCION_MINIMA * 100} %); usa --forzar si es correcto`);
+  const anteriores = anterior?.cat?.length ?? 0;
+  revisar(piezas < anteriores * PROPORCION_MINIMA,
+    `regla de piezas minimas: salen ${piezas} piezas y antes habia ${anteriores} (menos del ${PROPORCION_MINIMA * 100} %)`);
+  if (anterior?.cat && anterior.marcas) {
+    const { comparadas, bajadas } = bajadasDePrecio({ marcas: anterior.marcas, cat: anterior.cat }, catalogo, PROPORCION_BAJADA);
+    revisar(bajadas.length > comparadas * PROPORCION_MAXIMA_BAJADAS,
+      `regla de bajadas de precio: ${bajadas.length} de ${comparadas} piezas bajan a menos del ${PROPORCION_BAJADA * 100} % `
+      + `de su precio anterior (maximo ${PROPORCION_MAXIMA_BAJADAS * 100} % de las piezas), por ejemplo: `
+      + ejemplos(bajadas.map((b) => `${b.pieza} de $${b.antes} a $${b.ahora}`)));
   }
 }
 const json = JSON.stringify(catalogo);
@@ -116,7 +146,7 @@ for (const r of catalogo.cat) {
 console.log(JSON.stringify({
   salida, bytes: Buffer.byteLength(json), fecha: catalogo.fecha, piezas: catalogo.cat.length,
   marcas: catalogo.marcas.length, tipos: catalogo.tipos.length, datos: catalogo.datos.length,
-  cotizar, conMedidas, conPeso, pesoPorConfirmar, isb,
+  cotizar, conMedidas, conPeso, pesoPorConfirmar, isb, renglonesLeidos, descartados: descartados.length,
   top: catalogo.top.map((i) => `${catalogo.marcas[catalogo.cat[i][1] as number]} ${catalogo.cat[i][0]}`),
   porGrupo,
 }, null, 2));
