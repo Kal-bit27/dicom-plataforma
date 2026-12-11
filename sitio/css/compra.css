@@ -1,0 +1,83 @@
+/* Carrito y pago: avance al envío gratis, cuenta regresiva de salida, agregar piezas desde el carrito y avisos del pago. */
+
+/* avance hacia el envío gratis (dentro del resumen) */
+.pg .envb{margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid #CFCAC0;font-size:15px}
+.pg .envb p{margin:0}
+.pg .envb #envb-t{font-weight:500;font-variant-numeric:lining-nums}
+.pg .envb.ok #envb-t{color:#11754D}
+.pg .envb-b{height:6px;margin-top:10px;background:#E6E2DA;overflow:hidden}
+.pg .envb-b i{display:block;height:100%;background:#11754D;transform-origin:0 50%;transition:transform .6s cubic-bezier(.2,.6,.2,1)}
+.pg .envb-n{margin-top:8px!important;font-size:13px;color:#57534B}
+.pg .envb.cz{padding:12px 14px;border:1px solid #161512;border-left-width:4px;background:#F7F5F0}
+.pg .envb.cz b{font-weight:500}
+
+/* de dónde salen las piezas y cuenta regresiva */
+.pg .hoy{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:2px;align-items:baseline;padding:12px 0;font-size:15px;color:#57534B;border-top:1px solid #161512}
+.pg .hoy b{font-weight:500;color:#11754D;font-variant-numeric:tabular-nums}
+.pg .hoy b:empty{display:none}
+.pg .hoy.sm{border-top:1px solid #E6E2DA;padding:10px 0 4px;font-size:14px}
+.pg .main2>.hoy+.cis .ci:first-child{border-top-color:#CFCAC0}
+
+/* agregar otra pieza: combobox con sugerencias */
+.pg .agr{margin-top:28px;max-width:560px}
+.pg .agr label{display:block;font-size:15px;font-weight:500;margin-bottom:8px}
+.pg .agr-c{position:relative}
+.pg .agr input{width:100%;height:52px;padding:0 14px;border:1px solid #8C877D;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:17px}
+.pg .agr input:hover{border-color:#161512}
+.pg .agr input::placeholder{color:#6E695F}
+.pg .agr-l{position:absolute;left:0;right:0;top:100%;z-index:15;background:#FFFFFF;border:1px solid #161512;border-top:0;max-height:336px;overflow:auto}
+.pg .agr-l [role="option"]{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:baseline;padding:10px 14px;border-top:1px solid #E6E2DA;min-height:48px;cursor:pointer}
+.pg .agr-l [role="option"]:hover,.pg .agr-l [role="option"].on{background:#EEEBE4}
+.pg .agr-l [role="option"].on{box-shadow:inset 3px 0 0 #11754D}
+.pg .agr-l b{font-weight:500;font-variant-numeric:tabular-nums}
+.pg .agr-l small{display:block;font-size:13px;color:#57534B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg .agr-l i{font-style:normal;font-size:15px;font-variant-numeric:lining-nums;white-space:nowrap}
+.pg .agr-h{font-size:13px;color:#57534B;margin-top:6px}
+.pg .agr-m{font-size:14px;color:#11754D;margin-top:6px;min-height:21px}
+.pg .agr-m:empty{min-height:0}
+
+/* suelen pedirse juntas */
+.pg .sjs{margin-top:36px;border-top:1px solid #161512;padding-top:16px}
+.pg .sjs h2{font-size:20px;font-weight:500;margin-bottom:14px}
+.pg .sjs ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #CFCAC0;border-left:1px solid #CFCAC0}
+.pg .sj{display:flex;flex-direction:column;background:#FFFFFF;padding:12px 14px 14px;border-right:1px solid #CFCAC0;border-bottom:1px solid #CFCAC0;min-width:0}
+.pg .sj img,.pg .sj .nofoto{display:block;width:64px;height:64px;object-fit:contain;margin-bottom:6px;font-size:0}
+.pg .sj .mk2{font-size:12px;font-weight:700;letter-spacing:.04em}
+.pg .sj h3{font-size:16px;font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pg .sj h3 a{text-decoration:none}
+.pg .sj h3 a:hover{text-decoration:underline;text-underline-offset:4px}
+.pg .sj .de{font-size:13px;color:#57534B;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.pg .sj .pr{margin-top:auto;padding-top:10px;font-size:17px;font-weight:500;font-variant-numeric:lining-nums}
+.pg .sj .pr span{font-size:13px;font-weight:400;color:#57534B;margin-left:6px}
+.pg .sj .ex{font-size:13px;color:#57534B}
+.pg .sj .bt{margin-top:10px;height:44px;padding:0 18px;font-size:15px;justify-content:center}
+
+/* pago: aviso de envío a ventas, errores y alternativa por WhatsApp */
+.pg .side .avs{margin-top:14px;padding:10px 12px;background:#F7F5F0;border:1px solid #CFCAC0;font-size:13px;color:#57534B}
+.pg .avp:empty{display:none}
+.pg .avp{margin-top:14px;padding:12px 14px;border:1px solid #A4261D;border-left-width:4px;background:#FFFFFF;font-size:14px;color:#161512}
+.pg .avp p+p,.pg .avp ul+p{margin-top:6px}
+.pg .avp ul{margin-top:6px;list-style:none}
+.pg .avp li{padding-left:14px;position:relative}
+.pg .avp li::before{content:"";position:absolute;left:0;top:11px;width:6px;border-top:1px solid #161512}
+.pg .avp b{font-weight:500}
+.pg .avp .lkb{font-size:14px;font-weight:500;min-height:44px}
+.pg .side .wab{display:block;margin:8px auto 0}
+.pg .side .bt[disabled]{background:#57534B;cursor:progress}
+
+/* gracias */
+.pg .ok1 .ok2{font-size:20px;font-weight:500;margin-top:28px;padding-top:14px;border-top:1px solid #CFCAC0}
+.pg .ok1 .ok2+p{margin-top:8px}
+.pg .ok1 .avp{max-width:36em}
+.pg .ok-rechazado .h1{color:#161512}
+
+@media (max-width:900px){
+.pg .sjs ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+.pg .agr{max-width:none}
+.pg .sj{padding:10px}
+.pg .sj .pr span{display:block;margin-left:0}
+.pg .sj .bt{width:100%;padding:0 10px}
+}
+@media (prefers-reduced-motion: reduce){.pg .envb-b i{transition:none}}

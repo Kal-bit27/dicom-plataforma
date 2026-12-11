@@ -6,6 +6,9 @@ var pg=document.querySelector('.pg');
 var $=function(s,r){return (r||document).querySelector(s);};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 var IVA=0.16, WA='https://wa.me/525611294121', CORREO='Ventas_Dicom@distind.com.mx';
+/* envío: gratis desde ENVIO_MINIMO antes de IVA; abajo cuesta ENVIO_COSTO más IVA; con una pieza de más de ENVIO_PESO_MAX kg se cotiza.
+   Corte de salida: CORTE horas (hora de Ciudad de México), lunes a viernes. Misma regla que src/nucleo/entrega.ts. */
+var ENVIO_MINIMO=2000, ENVIO_COSTO=199, ENVIO_PESO_MAX=30, CORTE=14;
 
 /* ---------- catálogo v2 ----------
    cat: [parte, marca, tipo, precio sin IVA, existencia CDMX, existencia total, d, D, B, kg, [datos], cot, [otros nombres]]
@@ -52,13 +55,25 @@ function foto(p){var k=p.marca+'/'+p.grupo;if(!(k in FC)){var i=$('img[data-k="'
 function fotoHtml(p,alt){var s=foto(p);return s?'<img src="'+s+'" alt="'+esc(alt||'')+'" decoding="async">':'<span class="nofoto">Foto en preparación</span>';}
 
 /* entrega: misma regla que el núcleo de la tienda (corte 2 p.m., días hábiles, hora de México) */
-function horaMx(){try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',weekday:'short',hour:'numeric',hourCycle:'h23'}).formatToParts(new Date());var v=function(t){return p.filter(function(x){return x.type===t;})[0].value;};return {d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(v('weekday')),h:+v('hour')};}catch(e){var n=new Date();return {d:n.getDay(),h:n.getHours()};}}
+function horaMx(){try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Mexico_City',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date());var v=function(t){return p.filter(function(x){return x.type===t;})[0].value;};return {d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(v('weekday')),h:+v('hour'),m:+v('minute')};}catch(e){var n=new Date();return {d:n.getDay(),h:n.getHours(),m:n.getMinutes()};}}
+var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+/* cuenta regresiva al corte: {saleHoy, min, cuando: 'hoy' | 'mañana' | 'el lunes', texto} */
+function corte(){
+ var h=horaMx(),min=CORTE*60-(h.h*60+h.m);
+ if(h.d>=1&&h.d<=5&&min>0){var hh=Math.floor(min/60),mm=min%60;return {saleHoy:true,min:min,cuando:'hoy',texto:'Sale hoy si pagas dentro de '+(hh?hh+' h'+(mm?' '+mm+' min':''):mm+' min')};}
+ var n=1;while((h.d+n)%7===0||(h.d+n)%7===6)n++;
+ var c=n===1?'mañana':'el '+DIAS[(h.d+n)%7];
+ return {saleHoy:false,min:0,cuando:c,texto:'Sale '+c};
+}
+/* cualquier elemento con data-cuenta recibe el texto del corte; se refresca cada 30 s y tras cada repintado */
+function pintaCuentas(){var c=null;$$('[data-cuenta]').forEach(function(el){c=c||corte();if(el.textContent!==c.texto)el.textContent=c.texto;});}
+setInterval(pintaCuentas,30000);
 function entrega(p,q){
  q=q||1;
  if(p.cot)return {k:'c',t:'Se cotiza con un asesor'};
  if(p.total<1)return {k:'n',t:'Sin existencia por ahora'};
  if(q>p.total)return {k:'n',t:'Solo hay '+p.total+' en existencia'};
- if(q<=p.cdmx){var h=horaMx();return (h.d>=1&&h.d<=5&&h.h<14)?{k:'ok',t:'En CDMX · sale hoy'}:{k:'ok',t:'En CDMX · sale el siguiente día hábil'};}
+ if(q<=p.cdmx)return {k:'ok',t:'En CDMX · sale '+corte().cuando};
  return {k:'ok',t:'En otra sucursal · 2 a 3 días'};
 }
 function cotiza(p){
@@ -127,7 +142,19 @@ function piezas(){return Object.keys(cart).reduce(function(a,k){return a+cart[k]
 function pintaCuenta(){var n=piezas();$$('.ic .ct').forEach(function(c){c.textContent=n?n:'';});$$('.ic[data-cart]').forEach(function(a){a.setAttribute('aria-label','Carrito, '+n+(n===1?' pieza':' piezas'));});}
 function tope(id){var r=CAT[id];return Math.max(1,r&&r[5]||0);}
 function agrega(id,q){id=+id;var r=CAT[id];if(!r||r[11])return 0;var c=cart[id]||{q:0},a=c.q;c.q=Math.min(tope(id),c.q+(q||1));if(c.q>0)cart[id]=c;guardar();return c.q-a;}
-function totales(){var s=0;Object.keys(cart).forEach(function(k){s+=(CAT[k][3]||0)*cart[k].q;});s=r2(s);var i=r2(s*IVA);return {s:s,i:i,t:r2(s+i)};}
+/* envío del pedido (subtotal antes de IVA): k 'gratis' | 'cobrado' | 'cotizar' (alguna pieza de gran peso; el total no lo incluye) */
+function envio(s,pesado,vacio){
+ var av=Math.min(1,Math.max(0,s/ENVIO_MINIMO));
+ if(pesado)return {k:'cotizar',costo:0,falta:0,avance:av};
+ if(s>=ENVIO_MINIMO)return {k:'gratis',costo:0,falta:0,avance:1};
+ return {k:'cobrado',costo:vacio?0:ENVIO_COSTO,falta:r2(ENVIO_MINIMO-s),avance:av};
+}
+function totales(){
+ var s=0,pes=false,ks=Object.keys(cart);
+ ks.forEach(function(k){s+=(CAT[k][3]||0)*cart[k].q;if((CAT[k][9]||0)>ENVIO_PESO_MAX)pes=true;});
+ s=r2(s);var e=envio(s,pes,!ks.length),i=r2((s+e.costo)*IVA);
+ return {s:s,e:e.costo,env:e,i:i,t:r2(s+e.costo+i)};
+}
 if(CAT.length)resuelve(leeGuardado());
 
 /* ---------- plantillas ---------- */
@@ -139,10 +166,26 @@ function tarjeta(id){
   (e.k==='ok'?'<button type="button" class="bt" data-add="'+p.id+'">Agregar<span class="vh">&nbsp;'+esc(p.parte)+' al carrito</span></button>':'<a class="bt" href="'+h+'">Ver pieza<span class="vh">&nbsp;'+esc(p.parte)+'</span></a>'))+'</div></li>';
 }
 function migas(a){return '<nav class="bc" aria-label="Ruta"><a href="#/">Inicio</a>'+a.map(function(x,i){return '<span aria-hidden="true">/</span>'+(x[1]?'<a href="'+x[1]+'">'+esc(x[0])+'</a>':'<span aria-current="page">'+esc(x[0])+'</span>');}).join('')+'</nav>';}
-function resumen(conBoton){
- var t=totales(),n=piezas();
- return '<dl class="tot"><div><dt>Subtotal ('+n+(n===1?' pieza':' piezas')+')</dt><dd>'+$m(t.s)+'</dd></div><div><dt>IVA 16 %</dt><dd>'+$m(t.i)+'</dd></div><div><dt>Envío</dt><dd>Gratis</dd></div><div class="gt"><dt>Total</dt><dd>'+$m(t.t)+'</dd></div></dl>'+(conBoton||'');
+/* barra de avance hacia el envío gratis; con piezas de gran peso, el aviso de envío por cotizar */
+function tramo(e){var f=$m(e.falta);return e.k==='gratis'?'Ya tienes envío gratis':e.avance>=0.9?'Estás a punto: solo '+f+' más':e.avance>=0.7?'Ya casi: te faltan '+f:'Te faltan '+f+' para el envío gratis';}
+function envioCorto(){var e=totales().env;return e.k==='cotizar'?'El envío de este pedido se cotiza aparte.':tramo(e)+'.';}
+var avPrev=null;
+function barra(e){
+ if(e.k==='cotizar')return '<div class="envb cz"><p><b>Envío por cotizar.</b> Tu pedido lleva piezas de gran peso: un asesor te confirma el costo del envío antes de despachar. El total no lo incluye.</p></div>';
+ var pc=Math.round(e.avance*100),t=tramo(e),de=avPrev==null?e.avance:avPrev;
+ return '<div class="envb'+(e.k==='gratis'?' ok':'')+'"><p id="envb-t">'+esc(t)+'</p><div class="envb-b" role="progressbar" aria-labelledby="envb-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pc+'" aria-valuetext="'+esc(pc+' %. '+t)+'"><i style="transform:scaleX('+de+')" data-a="'+e.avance+'"></i></div>'+
+  (e.k==='gratis'?'':'<p class="envb-n">Envío gratis en pedidos desde '+$m(ENVIO_MINIMO)+' más IVA.</p>')+'</div>';
 }
+function animaBarras(){
+ var bs=$$('.envb-b i[data-a]');if(!bs.length)return;
+ avPrev=+bs[bs.length-1].dataset.a;
+ requestAnimationFrame(function(){requestAnimationFrame(function(){bs.forEach(function(i){i.style.transform='scaleX('+i.dataset.a+')';});});});
+}
+function resumen(conBoton){
+ var t=totales(),n=piezas(),e=t.env;
+ return barra(e)+'<dl class="tot"><div><dt>Subtotal ('+n+(n===1?' pieza':' piezas')+')</dt><dd>'+$m(t.s)+'</dd></div><div><dt>Envío</dt><dd>'+(e.k==='cotizar'?'Por cotizar':e.costo?$m(e.costo):'Gratis')+'</dd></div><div><dt>IVA 16 %</dt><dd>'+$m(t.i)+'</dd></div><div class="gt"><dt>'+(e.k==='cotizar'?'Total sin envío':'Total')+'</dt><dd>'+$m(t.t)+'</dd></div></dl>'+(conBoton||'');
+}
+function trasPintar(){pintaCuentas();animaBarras();}
 function seccion(id,mig,h1,sub,cuerpo){return '<section class="sec pv" aria-labelledby="'+id+'"><div class="w g">'+migas(mig)+'<div class="sh"><h1 class="t h1" id="'+id+'" tabindex="-1" style="font-size:32px">'+esc(h1)+'</h1><p class="n">'+sub+'</p><a class="lk" href="#buscar">Buscar otra pieza</a></div><div class="sc">'+cuerpo+'</div></div></section>';}
 
 /* ---------- vistas ---------- */
@@ -204,8 +247,8 @@ function ruta(){
  if(!seg[0]){muestraInicio();if(!ruta.keep)window.scrollTo(0,0);ruta.keep=false;return;}
  if(seg[0]==='p')p.id=seg[1];
  var fn=V[seg[0]]||V.buscar;
- vApp.innerHTML=fn(p);vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');pg.classList.toggle('en-pago',seg[0]==='pago');
- var t={buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Pedido recibido',privacidad:'Aviso de privacidad',cuenta:'Mi cuenta',terminos:'Términos y condiciones'}[seg[0]]||'';
+ vApp.innerHTML=fn(p);trasPintar();vInicio.hidden=true;vApp.hidden=false;pg.classList.add('interior');pg.classList.toggle('en-pago',seg[0]==='pago');
+ var t={buscar:'Búsqueda',p:(CAT[+p.id]||[''])[0],carrito:'Carrito',pago:'Pago',gracias:'Tu pedido',privacidad:'Aviso de privacidad',cuenta:'Mi cuenta',terminos:'Términos y condiciones'}[seg[0]]||'';
  document.title=(t?t+' · ':'')+'DICOM';
  if(!ruta.keep){window.scrollTo(0,0);var h1=$('h1',vApp);if(h1)h1.focus({preventScroll:true});}
  ruta.keep=false;
@@ -219,7 +262,7 @@ var mm=$('#menu-movil'),mb=$('button[aria-controls="menu-movil"]');if(mm&&mb)mm.
 document.addEventListener('click',function(ev){
  var b=ev.target.closest('[data-add]');
  if(b){var q=1;if(b.dataset.qty){q=Math.max(1,parseInt($(b.dataset.qty).value,10)||1);}var n=agrega(b.dataset.add,q),hay=tope(b.dataset.add);
-  if(b.dataset.qty){$('#pmsg').innerHTML=(n===q?'Agregado al carrito. ':n>0?'Solo hay '+hay+' en existencia: agregamos '+n+'. ':'Solo hay '+hay+' en existencia y ya están en tu carrito. ')+'<a href="#/carrito">Ver carrito</a>';}
+  if(b.dataset.qty){$('#pmsg').innerHTML=(n===q?'Agregado al carrito. ':n>0?'Solo hay '+hay+' en existencia: agregamos '+n+'. ':'Solo hay '+hay+' en existencia y ya están en tu carrito. ')+esc(envioCorto())+' <a href="#/carrito">Ver carrito</a>';}
   else{var o=b.firstChild.textContent;b.firstChild.textContent=n>0?'Agregado':'Sin más piezas';b.setAttribute('data-ok','');setTimeout(function(){b.firstChild.textContent=o;b.removeAttribute('data-ok');},1600);}
   return;}
  b=ev.target.closest('[data-mas]');if(b){var m=b.previousElementSibling,ab=m.hidden;m.hidden=!ab;b.setAttribute('aria-expanded',ab);b.textContent=ab?'Menos '+b.dataset.mas:'Más '+b.dataset.mas+' ('+m.children.length+')';return;}
@@ -277,8 +320,9 @@ window.DICOM={
  get cat(){return CAT;},get datos(){return D;},get marcas(){return MARCAS;},
  pieza:pieza,idDe:idDe,ix:ix,buscar:buscar,porMedida:porMedida,
  $:$,$$:$$,clave:clave,norm:norm,esc:esc,$m:$m,num:num,r2:r2,
- desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,entrega:entrega,horaMx:horaMx,cotiza:cotiza,
- cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,
+ desc:desc,marcaVis:marcaVis,grupoNom:grupoNom,color:color,logo:logo,fotoHtml:fotoHtml,entrega:entrega,horaMx:horaMx,corte:corte,pintaCuentas:pintaCuentas,cotiza:cotiza,
+ cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,
+ ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,
  tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,
  WA:WA,IVA:IVA,CORREO:CORREO
 };
