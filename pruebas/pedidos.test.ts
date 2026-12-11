@@ -9,6 +9,7 @@ import { crearPreferencia } from '../src/pagos/mercadopago.ts';
 import { RepositorioEnMemoria, type Pedido } from '../src/pagos/pedidos.ts';
 import { catalogoDesdeCsv, catalogoDesdeProductos } from '../src/pedidos/catalogo-servidor.ts';
 import { ALFABETO_FOLIO, generarFolio, manejarCrearPedido } from '../src/pedidos/crear-pedido.ts';
+import { LIMITE_PEDIDOS, LimitadorPorIp } from '../src/pedidos/limitador.ts';
 
 const config = leerConfiguracionPagos({ MP_ACCESS_TOKEN: 'TEST-token', MP_WEBHOOK_SECRET: 's', URL_SITIO: 'https://dicom.mx' });
 
@@ -34,7 +35,10 @@ const PRODUCTOS = [
   producto({ numeroDeParte: 'P-123', marca: 'MARTIN', soloConsulta: true, categoria: 'POLEA', descripcion: 'POLEA MARTIN' }),
   producto({ numeroDeParte: 'NO-PUBLICAR', marca: 'SKF', publicar: false }),
 ];
-const catalogo = catalogoDesdeProductos(PRODUCTOS);
+// Tablas de medidas presentes pero sin datos para estas piezas: el peso queda
+// sin conocer y, si la pieza no es grande, se vende como ligera.
+const SIN_TABLAS = { medidas: () => null, estimadas: () => null };
+const catalogo = catalogoDesdeProductos(PRODUCTOS, SIN_TABLAS);
 
 const CUERPO = {
   cliente: { nombre: 'Juan Pérez', correo: 'juan@example.com', telefono: '55 1234 5678' },
@@ -50,7 +54,8 @@ const pedir = (cuerpo: unknown, init: RequestInit = {}) => new Request('https://
 
 function escenario(pedidos: Pedido[] = []) {
   const repositorio = new RepositorioEnMemoria(pedidos);
-  return { repositorio, deps: { config, repositorio, catalogo } };
+  // Limite propio por escenario: las pruebas no comparten la cuenta de IP del proceso.
+  return { repositorio, deps: { config, repositorio, catalogo, limitador: new LimitadorPorIp(LIMITE_PEDIDOS) } };
 }
 
 async function crear(cuerpo: unknown) {
@@ -105,7 +110,7 @@ test('catalogo: pieza sin peso conocido y sin tamano legible desde $60,000 va co
     producto({ numeroDeParte: 'BARATO', marca: 'SKF', categoria: 'OTROS', descripcion: 'OTRO SKF', precioDibsa: 100 }),
     producto({ numeroDeParte: 'ENVIOFLETE', marca: 'INA', categoria: 'OTROS', descripcion: 'FLETE' }),
     producto({ numeroDeParte: 'CARGOPORORDENMINIMA', marca: 'TIMKEN', categoria: 'OTROS', descripcion: 'TIMKEN' }),
-  ]);
+  ], SIN_TABLAS);
   assert.equal(c.buscar('CARO', 'SKF')?.pesoKg, -1);
   assert.equal(c.buscar('MEDIO', 'SKF')?.pesoKg, null);   // $25,000: antes por confirmar, ahora se vende normal
   assert.equal(c.buscar('BARATO', 'SKF')?.pesoKg, null);
@@ -313,7 +318,7 @@ test('400 cuerpo que no es JSON, 413 cuerpo de mas de 100 KB, 405 otro metodo', 
     start(c) { for (let i = 0; i < 11; i++) c.enqueue(new Uint8Array(10 * 1024).fill(32)); c.close(); },
   });
   const sinLongitud = await manejarCrearPedido(new Request('https://api.dicom.mx/api/pedidos', {
-    method: 'POST', body: partes, duplex: 'half',
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: partes, duplex: 'half',
   } as RequestInit), deps);
   assert.equal(sinLongitud.status, 413);
   const get = await manejarCrearPedido(new Request('https://api.dicom.mx/api/pedidos'), deps);
@@ -370,7 +375,7 @@ test('CORS: solo el origen de URL_SITIO, nunca "*"', async () => {
   assert.equal(permitido.headers.get('access-control-allow-origin'), 'https://dicom.mx');
   assert.match(permitido.headers.get('vary') ?? '', /Origin/);
   // los errores tambien llevan el encabezado, para que la pagina pueda leer el mensaje
-  const invalido = await manejarCrearPedido(pedir(conRenglones([]), { headers: { origin: 'https://dicom.mx' } }), deps);
+  const invalido = await manejarCrearPedido(pedir(conRenglones([]), { headers: { origin: 'https://dicom.mx', 'content-type': 'application/json' } }), deps);
   assert.equal(invalido.status, 400);
   assert.equal(invalido.headers.get('access-control-allow-origin'), 'https://dicom.mx');
 

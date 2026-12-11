@@ -3,7 +3,10 @@
 //   export const POST = (req: Request) => manejarWebhook(req, deps);
 //
 // Reglas:
-// - Firma invalida: 401.
+// - Firma invalida o con `ts` de mas de 48 horas (o mas de 10 minutos en el
+//   futuro): 401. Asi no sirve reenviar una notificacion vieja capturada.
+// - Pago reembolsado, con contracargo o cancelado (y es el pago guardado en el
+//   pedido): el pedido cambia de estado y se avisa una sola vez a ventas.
 // - Nunca se confia en el cuerpo: el pago se vuelve a consultar en Mercado Pago.
 // - Si falla la consulta a Mercado Pago (o la base de datos): 500, para que
 //   Mercado Pago reintente.
@@ -14,16 +17,31 @@ import {
   correoAvisoPedidoPagado, correoConfirmacionCliente, enviarCorreo, escaparHtml, type Correo,
 } from './correo.ts';
 import { consultarPago, ErrorMercadoPago, validarFirma, type PagoMercadoPago } from './mercadopago.ts';
-import type { Pedido, RepositorioPedidos } from './pedidos.ts';
+import type { EstadoReverso, Pedido, RepositorioPedidos } from './pedidos.ts';
 
 export interface DependenciasWebhook {
   config: ConfiguracionPagos;
   repositorio: RepositorioPedidos;
   fetchFn?: typeof fetch;
   enviar?: (correo: Correo) => Promise<void>;
+  ahora?: () => number;       // ms; para las pruebas
 }
 
 const TOLERANCIA_MONTO = 0.01;
+export const ANTIGUEDAD_MAXIMA_FIRMA_SEG = 48 * 60 * 60;
+export const ADELANTO_MAXIMO_FIRMA_SEG = 10 * 60;
+
+// Estado del pago en Mercado Pago -> estado del pedido.
+const REVERSOS: Record<string, EstadoReverso> = {
+  refunded: 'REEMBOLSADO',
+  charged_back: 'CONTRACARGO',
+  cancelled: 'CANCELADO',
+};
+const DESCRIPCION_REVERSO: Record<EstadoReverso, string> = {
+  REEMBOLSADO: 'reembolsado',
+  CONTRACARGO: 'con contracargo',
+  CANCELADO: 'cancelado',
+};
 
 // Folios cuyos correos se estan enviando ahora en este proceso: evita que un
 // reintento simultaneo los mande por segunda vez.
@@ -47,6 +65,9 @@ export async function manejarWebhook(request: Request, deps: DependenciasWebhook
     xRequestId: request.headers.get('x-request-id'),
     dataId: idEnUrl,
     secreto: deps.config.webhookSecret,
+    ahora: deps.ahora?.(),
+    toleranciaSeg: ANTIGUEDAD_MAXIMA_FIRMA_SEG,
+    toleranciaFuturoSeg: ADELANTO_MAXIMO_FIRMA_SEG,
   });
   if (!firmaValida) {
     console.warn('Webhook de Mercado Pago con firma inválida: se rechaza');
@@ -83,6 +104,8 @@ async function procesarPago(idPago: string, deps: DependenciasWebhook): Promise<
     throw error;
   }
 
+  const reverso = REVERSOS[pago.estado];
+  if (reverso) return procesarReverso(pago, reverso, deps);
   if (pago.estado !== 'approved') {
     console.info(`Webhook: pago ${pago.id} en estado ${pago.estado} (${pago.detalleEstado ?? '-'}); sin cambios.`);
     return respuesta(200, `Pago ${pago.estado}: sin cambios`);
@@ -128,6 +151,40 @@ async function procesarPago(idPago: string, deps: DependenciasWebhook): Promise<
 
   await enviarAvisos({ ...pedido, estado: 'PAGADO', pago_id: pago.id }, pago, deps);
   return respuesta(200, `Pedido ${folio} pagado`);
+}
+
+// Reembolso, contracargo o cancelacion. Solo cuenta si es el pago guardado en
+// el pedido; marcarReverso cambia el estado una sola vez, asi que las
+// notificaciones repetidas no mandan otra alerta.
+async function procesarReverso(
+  pago: PagoMercadoPago, estado: EstadoReverso, deps: DependenciasWebhook,
+): Promise<Response> {
+  const folio = pago.referenciaExterna;
+  const pedido = folio ? await deps.repositorio.buscarPorFolio(folio) : null;
+  if (!folio || !pedido || pedido.pago_id !== pago.id) {
+    console.warn(`Webhook: pago ${pago.id} ${pago.estado} sin pedido con ese pago (referencia ${folio ?? 'vacía'}); sin cambios.`);
+    return respuesta(200, `Pago ${pago.estado}: sin cambios`);
+  }
+  const cambio = await deps.repositorio.marcarReverso(folio, pago.id, estado, pago.estado);
+  if (!cambio) return respuesta(200, `Pedido ${folio} ya en estado ${estado}`);
+
+  const resumen = `Pedido ${folio}: pago ${DESCRIPCION_REVERSO[estado]} en Mercado Pago`;
+  const detalle = `El pedido pasó de ${pedido.estado} a ${estado}. Pago: ${pago.id} (${pago.estado}, `
+    + `${pago.detalleEstado ?? 'sin detalle'}). Monto: $${pago.monto.toFixed(2)} ${pago.moneda}. `
+    + `Cliente: ${pedido.nombre} <${pedido.correo}>. Revisar si el pedido ya se envió.`;
+  console.error(`Webhook: ${resumen}. ${detalle}`);
+  if (deps.config.correoPedidos) {
+    const enviar = deps.enviar ?? ((c: Correo) => enviarCorreo(c, deps.config, deps.fetchFn));
+    try {
+      await enviar({
+        para: deps.config.correoPedidos, asunto: resumen, texto: `${resumen}\n\n${detalle}`,
+        html: `<p><strong>${escaparHtml(resumen)}</strong></p><p>${escaparHtml(detalle)}</p>`,
+      });
+    } catch (error) {
+      console.error(`No se pudo enviar la alerta de pago revertido del pedido ${folio}:`, error);
+    }
+  }
+  return respuesta(200, `Pedido ${folio} ${estado}`);
 }
 
 // Un correo que falla no debe regresar error: el pedido ya quedo pagado y un

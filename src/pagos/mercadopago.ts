@@ -167,7 +167,8 @@ export interface EntradaFirma {
   dataId: string | null | undefined;      // parametro data.id de la URL
   secreto: string;
   ahora?: number;                         // ms, para las pruebas
-  toleranciaSeg?: number;                 // apagado por defecto
+  toleranciaSeg?: number;                 // antiguedad maxima de ts; apagado por defecto
+  toleranciaFuturoSeg?: number;           // adelanto maximo de ts; si falta, toleranciaSeg
 }
 
 // Firma de las notificaciones segun la documentacion de Mercado Pago:
@@ -176,9 +177,9 @@ export interface EntradaFirma {
 // minusculas si es alfanumerico; si falta data.id o x-request-id se omite esa
 // parte. Nunca lanza error: ante cualquier dato mal formado devuelve false.
 //
-// La antiguedad de `ts` no se revisa salvo que se pida con toleranciaSeg,
-// porque la documentacion no deja claro si viene en segundos o milisegundos
-// (se aceptan ambos: un valor mayor a 1e12 se toma como milisegundos).
+// La antiguedad de `ts` no se revisa salvo que se pida con toleranciaSeg (el
+// webhook la pide). La documentacion no deja claro si viene en segundos o
+// milisegundos: se aceptan ambos (un valor mayor a 1e12 se toma como milisegundos).
 export function validarFirma(e: EntradaFirma): boolean {
   try {
     if (!e.xSignature || !e.secreto) return false;
@@ -197,7 +198,9 @@ export function validarFirma(e: EntradaFirma): boolean {
     if (e.toleranciaSeg !== undefined) {
       const n = Number(ts);
       const tsMs = n > 1e12 ? n : n * 1000;
-      if (Math.abs((e.ahora ?? Date.now()) - tsMs) > e.toleranciaSeg * 1000) return false;
+      const diferencia = (e.ahora ?? Date.now()) - tsMs;   // > 0: ts en el pasado
+      if (diferencia > e.toleranciaSeg * 1000) return false;
+      if (-diferencia > (e.toleranciaFuturoSeg ?? e.toleranciaSeg) * 1000) return false;
     }
 
     let manifiesto = '';

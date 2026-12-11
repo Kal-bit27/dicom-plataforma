@@ -4,7 +4,7 @@
 
 export const METODOS_PERMITIDOS = 'POST, OPTIONS';
 
-function origenDe(urlSitio: string): string | null {
+export function origenDe(urlSitio: string): string | null {
   try { return new URL(urlSitio).origin; } catch { return null; }
 }
 

@@ -20,6 +20,7 @@ import { familiaIso, medidasEstimadas, medidasIso } from '../catalogo/medidas-is
 import { envioConIva } from '../nucleo/entrega.ts';
 import { catalogoDesdeCsv, type CatalogoEnMemoria } from '../pedidos/catalogo-servidor.ts';
 import { manejarCrearPedido } from '../pedidos/crear-pedido.ts';
+import { LIMITE_CUERPO_ADAPTADOR_BYTES, leerCuerpoNode } from './adaptador-node.ts';
 import { leerConfiguracionPagos, type ConfiguracionPagos } from './configuracion-pagos.ts';
 import { escaparHtml as h, listaDeCorreos } from './correo.ts';
 import { manejarCrearPago } from './crear-pago.ts';
@@ -46,6 +47,7 @@ const pedidoDeEjemplo: Pedido = {
     estado: 'CDMX', codigo_postal: '06000',
   },
   estado: 'PENDIENTE_DE_PAGO',
+  creado: new Date(),
   subtotal: 300, envio: 0, envio_por_cotizar: false, iva: 48, total: 348,
   costo_total: 250, utilidad: 50, factura: null,
   pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
@@ -123,10 +125,10 @@ ${boton}
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
-async function rutear(request: Request): Promise<Response> {
+async function rutear(request: Request, ipSocket: string | null): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/api/pedidos') return manejarCrearPedido(request, { config, repositorio, catalogo });
-  if (url.pathname === '/api/pagos/crear') return manejarCrearPago(request, { config, repositorio });
+  if (url.pathname === '/api/pedidos') return manejarCrearPedido(request, { config, repositorio, catalogo, ipSocket });
+  if (url.pathname === '/api/pagos/crear') return manejarCrearPago(request, { config, repositorio, ipSocket });
   if (url.pathname === '/api/pagos/webhook') return manejarWebhook(request, { config, repositorio });
   const m = url.pathname.match(/^\/pedido\/([^/]+)$/);
   if (m && request.method === 'GET') return paginaPedido(decodeURIComponent(m[1]), url.searchParams.get('resultado'));
@@ -137,17 +139,21 @@ async function rutear(request: Request): Promise<Response> {
 // Convierte la peticion de node:http a Request estandar y de regreso.
 async function atender(req: IncomingMessage, res: ServerResponse) {
   try {
-    const partes: Buffer[] = [];
-    for await (const parte of req) partes.push(parte as Buffer);
+    const cuerpo = await leerCuerpoNode(req, LIMITE_CUERPO_ADAPTADOR_BYTES);
+    if (cuerpo === null) {
+      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' });
+      res.end(JSON.stringify({ error: 'La solicitud es demasiado grande' }), () => req.destroy());
+      return;
+    }
     const encabezados = new Headers();
     for (const [k, v] of Object.entries(req.headers)) {
       if (v !== undefined) encabezados.set(k, Array.isArray(v) ? v.join(', ') : v);
     }
     const tieneCuerpo = req.method !== 'GET' && req.method !== 'HEAD';
     const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`, {
-      method: req.method, headers: encabezados, body: tieneCuerpo ? Buffer.concat(partes) : undefined,
+      method: req.method, headers: encabezados, body: tieneCuerpo ? cuerpo : undefined,
     });
-    const respuesta = await rutear(request);
+    const respuesta = await rutear(request, req.socket.remoteAddress ?? null);
     res.writeHead(respuesta.status, Object.fromEntries(respuesta.headers));
     res.end(Buffer.from(await respuesta.arrayBuffer()));
   } catch (e) {

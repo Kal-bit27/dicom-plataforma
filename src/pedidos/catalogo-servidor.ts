@@ -7,6 +7,7 @@ import {
   clasificar, esConceptoDeCobro, medidasDe, pesoAproximadoKg, pesoParaEnvio, soloCotizar, type Medidas,
 } from '../catalogo/exportar.ts';
 import type { MedidasEstimadas } from '../catalogo/medidas-iso.ts';
+import { PESO_POR_CONFIRMAR_KG } from '../nucleo/entrega.ts';
 import { aplicarExistenciaIsb, importarDibsa, type ProductoDibsa } from '../nucleo/importar-dibsa.ts';
 import { calcularPrecio, normalizarMarca } from '../nucleo/precios.ts';
 
@@ -24,6 +25,10 @@ export interface CatalogoServidor {
   buscar(numeroDeParte: string, marca: string): ProductoServidor | null;
 }
 
+// El servidor de produccion debe pasar `medidas` y `estimadas` (como
+// servidor-prueba.ts). Si falta alguna no se puede saber si una pieza es grande,
+// asi que toda pieza sin peso conocido va con peso por confirmar (envio por
+// cotizar) en vez de venderse como ligera.
 export interface OpcionesCatalogoServidor {
   // Medidas ISO por numero de parte (las mismas que usa el exportador).
   medidas?: (numeroDeParte: string) => Medidas | null;
@@ -57,6 +62,7 @@ export class CatalogoEnMemoria implements CatalogoServidor {
 export function catalogoDesdeProductos(
   productos: ProductoDibsa[], opciones: OpcionesCatalogoServidor = {},
 ): CatalogoEnMemoria {
+  const sinTablas = !opciones.medidas || !opciones.estimadas;
   const piezas = productos.filter((p) => p.publicar === true && !esConceptoDeCobro(p)).map((p): ProductoServidor => {
     const { grupo } = clasificar(p);
     const cot = soloCotizar(p, grupo);
@@ -68,7 +74,7 @@ export function catalogoDesdeProductos(
       precioVenta: precio?.precioVenta ?? 0,
       costo: precio?.costo ?? 0,
       existenciaTotal: p.existenciaTotal,
-      pesoKg: kg !== 0 ? kg : null,
+      pesoKg: kg !== 0 ? kg : sinTablas && precio ? PESO_POR_CONFIRMAR_KG : null,
       soloCotizar: cot,
     };
   });

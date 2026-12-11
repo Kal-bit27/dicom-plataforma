@@ -2,7 +2,11 @@
 // `pedidos` y `pedido_renglones` de db/esquema.sql. La capa de base de datos
 // (Supabase) aun no existe: por ahora hay un repositorio en memoria.
 
-export type EstadoPedido = 'PENDIENTE_DE_PAGO' | 'PAGADO' | 'ENVIADO' | 'ENTREGADO' | 'CANCELADO';
+export type EstadoPedido =
+  'PENDIENTE_DE_PAGO' | 'PAGADO' | 'ENVIADO' | 'ENTREGADO' | 'CANCELADO' | 'REEMBOLSADO' | 'CONTRACARGO';
+
+// Estados a los que pasa un pedido cuando Mercado Pago revierte su pago.
+export type EstadoReverso = 'REEMBOLSADO' | 'CONTRACARGO' | 'CANCELADO';
 
 // Columna jsonb `direccion_envio`. PROVISIONAL: la forma final la fija el
 // formulario de compra.
@@ -39,6 +43,7 @@ export interface Pedido {
   telefono: string | null;
   direccion_envio: DireccionEnvio;
   estado: EstadoPedido;
+  creado: Date | null;        // columna `creado`; null = pedido viejo sin fecha (se toma como vencido)
   subtotal: number;           // piezas, sin IVA
   envio: number;              // sin IVA (171.55 = $199 con IVA); 0 si es gratis o si se cotiza aparte
   envio_por_cotizar: boolean; // alguna pieza pesa mas del tope: un asesor confirma el envio
@@ -74,6 +79,11 @@ export interface RepositorioPedidos {
   marcarPagado(folio: string, datos: DatosPago): Promise<boolean>;
   // Registra que los correos de pedido pagado ya salieron.
   marcarAvisoEnviado(folio: string, fecha: Date): Promise<void>;
+  // Mercado Pago reembolso, contracargo o cancelo el pago `pagoId`: el pedido
+  // pasa a `estado` solo si ese es su pago y aun no estaba en ese estado.
+  // Devuelve true si cambio, para avisar una sola vez. En Supabase:
+  // `update ... where folio = $1 and pago_id = $2 and estado <> $3`.
+  marcarReverso(folio: string, pagoId: string, estado: EstadoReverso, pagoEstado: string): Promise<boolean>;
 }
 
 export class RepositorioEnMemoria implements RepositorioPedidos {
@@ -108,5 +118,13 @@ export class RepositorioEnMemoria implements RepositorioPedidos {
   async marcarAvisoEnviado(folio: string, fecha: Date): Promise<void> {
     const p = this.pedidos.get(folio);
     if (p) p.aviso_enviado = fecha;
+  }
+
+  async marcarReverso(folio: string, pagoId: string, estado: EstadoReverso, pagoEstado: string): Promise<boolean> {
+    const p = this.pedidos.get(folio);
+    if (!p || p.pago_id !== pagoId || p.estado === estado) return false;
+    p.estado = estado;
+    p.pago_estado = pagoEstado;
+    return true;
   }
 }

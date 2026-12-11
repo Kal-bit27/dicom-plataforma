@@ -7,6 +7,8 @@
 //
 // Errores {error: "mensaje para el cliente"}:
 //   400 datos invalidos (con `campo`), 413 cuerpo de mas de 100 KB, 405 metodo,
+//   403 origen distinto de URL_SITIO, 415 sin Content-Type application/json,
+//   429 demasiados pedidos de la misma IP (con Retry-After),
 //   409 {error, renglones:[{numero_de_parte, marca, disponible, motivo}]} cuando
 //   una pieza no existe, no tiene existencia suficiente o solo se cotiza.
 import { randomBytes } from 'node:crypto';
@@ -16,13 +18,21 @@ import type { ConfiguracionPagos } from '../pagos/configuracion-pagos.ts';
 import type { DatosFactura, DireccionEnvio, Pedido, RenglonPedido, RepositorioPedidos } from '../pagos/pedidos.ts';
 import type { CatalogoServidor } from './catalogo-servidor.ts';
 import { conCors } from './cors.ts';
+import { ipDelCliente, LIMITE_PEDIDOS, LimitadorPorIp, revisarLimite } from './limitador.ts';
+import { leerCuerpo, rechazarSolicitudAjena } from './solicitud.ts';
 
 export interface DependenciasCrearPedido {
   config: Pick<ConfiguracionPagos, 'urlSitio'>;
   repositorio: RepositorioPedidos;
   catalogo: CatalogoServidor;
   generarFolio?: () => string;
+  ahora?: () => Date;
+  limitador?: LimitadorPorIp;
+  ipSocket?: string | null;    // IP del socket, la pasa el adaptador
 }
+
+// Compartido por todas las solicitudes de este proceso (ver limitador.ts).
+const limitadorPedidos = new LimitadorPorIp(LIMITE_PEDIDOS);
 
 export const LIMITE_CUERPO_BYTES = 100 * 1024;
 export const MAXIMO_RENGLONES = 100;
@@ -166,31 +176,14 @@ function validar(cuerpo: unknown): Solicitud {
   return { nombre, correo, telefono: tel, direccion, factura: fact, renglones };
 }
 
-// Lee el cuerpo sin pasar del limite; null si lo excede.
-async function leerCuerpo(request: Request, limite: number): Promise<string | null> {
-  const declarado = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declarado) && declarado > limite) return null;
-  if (!request.body) return '';
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  const lector = request.body.getReader();
-  for (;;) {
-    const { done, value } = await lector.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limite) {
-      await lector.cancel();
-      return null;
-    }
-    partes.push(value);
-  }
-  return Buffer.concat(partes).toString('utf8');
-}
-
 // ---------- pedido ----------
 
 async function crearPedido(request: Request, deps: DependenciasCrearPedido): Promise<Response> {
   if (request.method !== 'POST') return error(405, 'Método no permitido');
+  const ajena = rechazarSolicitudAjena(request, deps.config.urlSitio);
+  if (ajena) return ajena;
+  const limite = revisarLimite(deps.limitador ?? limitadorPedidos, ipDelCliente(request, deps.ipSocket));
+  if (limite) return limite;
   const cuerpoTexto = await leerCuerpo(request, LIMITE_CUERPO_BYTES);
   if (cuerpoTexto === null) return error(413, 'El pedido es demasiado grande');
   let cuerpo: unknown;
@@ -253,6 +246,7 @@ async function crearPedido(request: Request, deps: DependenciasCrearPedido): Pro
     telefono: s.telefono,
     direccion_envio: s.direccion,
     estado: 'PENDIENTE_DE_PAGO',
+    creado: (deps.ahora ?? (() => new Date()))(),
     subtotal, envio, envio_por_cotizar: calculo.tipo === 'A_COTIZAR', iva, total,
     costo_total: costoTotal,
     utilidad: redondear(subtotal - costoTotal),

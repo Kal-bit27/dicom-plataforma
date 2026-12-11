@@ -18,7 +18,7 @@ const config = leerConfiguracionPagos({
 const pedidoBase = (cambios: Partial<Pedido> = {}): Pedido => ({
   folio: 'PRUEBA-0001', nombre: 'Juan Pérez', correo: 'juan@example.com', telefono: '5512345678',
   direccion_envio: { calle: 'Av. Uno 1', colonia: 'Centro', ciudad: 'CDMX', estado: 'CDMX', codigo_postal: '06000' },
-  estado: 'PENDIENTE_DE_PAGO', subtotal: 300, envio: 0, envio_por_cotizar: false, iva: 48, total: 348,
+  estado: 'PENDIENTE_DE_PAGO', creado: new Date(), subtotal: 300, envio: 0, envio_por_cotizar: false, iva: 48, total: 348,
   costo_total: 250, utilidad: 50, factura: null,
   pago_id: null, pago_estado: null, pago_neto: null, pagado: null, aviso_enviado: null,
   renglones: [{ numero_de_parte: '6205-2RSR', marca: 'FAG', cantidad: 2, precio_unitario: 150 }],
@@ -207,8 +207,11 @@ function pagoMp(cambios: Record<string, unknown> = {}) {
   };
 }
 
-function notificacion(idPago = '777', { tipo = 'payment', secreto = SECRETO } = {}) {
-  const ts = '1704908010', solicitud = 'req-1';
+// ts de ahora: el webhook rechaza firmas de mas de 48 horas.
+const tsAhora = () => String(Math.floor(Date.now() / 1000));
+
+function notificacion(idPago = '777', { tipo = 'payment', secreto = SECRETO, ts = tsAhora() } = {}) {
+  const solicitud = 'req-1';
   const v1 = hmac(secreto, `id:${idPago};request-id:${solicitud};ts:${ts};`);
   return new Request(`https://dicom.mx/api/pagos/webhook?data.id=${idPago}&type=${tipo}`, {
     method: 'POST',
@@ -332,7 +335,7 @@ test('webhook: tres notificaciones simultaneas del mismo pago -> solo dos correo
 test('webhook: el id del pago sale solo de la URL firmada, no del cuerpo', async () => {
   const { llamadas, deps } = escenario(() => Response.json(pagoMp()));
   // firma valida sin data.id en la URL; el cuerpo trae un id que no esta firmado
-  const ts = '1704908010';
+  const ts = tsAhora();
   const v1 = hmac(SECRETO, `request-id:req-1;ts:${ts};`);
   const r = await manejarWebhook(new Request('https://dicom.mx/api/pagos/webhook?type=payment', {
     method: 'POST',
