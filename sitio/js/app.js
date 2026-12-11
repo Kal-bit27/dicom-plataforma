@@ -2,8 +2,18 @@
 'use strict';
 /* regreso de Mercado Pago: /?f=FOLIO&estado=aprobado -> #/gracias?f=FOLIO&estado=aprobado (un folio con otra forma se descarta);
    búsqueda de 404.html y error.html: /?q=6205 -> #/buscar?q=6205 */
-(function(){try{var q=new URLSearchParams(location.search),f=q.get('f'),e=q.get('estado'),b=q.get('q');
- if(/^(aprobado|pendiente|rechazado)$/.test(e||''))history.replaceState(null,'',location.pathname+'#/gracias?'+(/^D-[2-9A-HJKMNP-Z]{8}$/.test(f||'')?'f='+f+'&':'')+'estado='+e);
+/* liga de la cotización que el servidor manda por correo: /?cot=MARCA~PARTE~CANTIDAD;… -> #/masiva con esos renglones.
+   Aquí solo la forma (hasta 4,000 caracteres y 60 renglones de tres campos, cantidad entera de 1 a 99,999); js/masiva.js
+   descarta los que no estén en el catálogo. Una liga sin renglones válidos abre la vista vacía con un aviso. */
+var COT=null;
+function ligaCot(s){
+ if(typeof s!=='string'||s.length>4000)return [];
+ return s.split(';').slice(0,60).map(function(r){var x=r.split('~');if(x.length!==3)return null;var m=x[0].trim(),p=x[1].trim(),c=x[2].trim();
+  return m&&p&&/^\d{1,5}$/.test(c)&&+c>=1?{marca:m,parte:p,q:+c}:null;}).filter(Boolean);
+}
+(function(){try{var q=new URLSearchParams(location.search),f=q.get('f'),e=q.get('estado'),b=q.get('q'),c=q.get('cot');
+ if(c!=null){COT=ligaCot(c);history.replaceState(null,'',location.pathname+'#/masiva');}
+ else if(/^(aprobado|pendiente|rechazado)$/.test(e||''))history.replaceState(null,'',location.pathname+'#/gracias?'+(/^D-[2-9A-HJKMNP-Z]{8}$/.test(f||'')?'f='+f+'&':'')+'estado='+e);
  else if(b!=null&&!location.hash){b=b.trim();history.replaceState(null,'',location.pathname+(b?'#/buscar?q='+encodeURIComponent(b):''));}}catch(x){}})();
 /* Núcleo de la tienda: catálogo, búsqueda, listados, carrito y rutas.
    Las vistas de ficha (js/ficha.js) y de compra (js/compra.js) se registran en DICOM.V. */
@@ -374,7 +384,8 @@ var mm=$('#menu-movil'),mb=$('button[aria-controls="menu-movil"]');if(mm&&mb)mm.
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',function(ev){
- var b=ev.target.closest('[data-add]');
+ /* data-add sin número es el botón de la cotización masiva (mismo efecto de compra); lo atiende js/masiva.js */
+ var b=ev.target.closest('[data-add]');if(b&&!/^\d+$/.test(b.dataset.add))b=null;
  if(b){var q=1;if(b.dataset.qty){q=Math.max(1,parseInt($(b.dataset.qty).value,10)||1);}var n=agrega(b.dataset.add,q),hay=tope(b.dataset.add);
   if(b.dataset.qty){$('#pmsg').innerHTML=(n===q?'Agregado al carrito. ':n>0?'Solo hay '+hay+' en existencia: agregamos '+n+'. ':'Solo hay '+hay+' en existencia y ya están en tu carrito. ')+esc(envioCorto())+' <a href="#/carrito">Ver carrito</a>';}
   else{var o=b.firstChild.textContent;b.firstChild.textContent=n>0?'Agregado':'Sin más piezas';b.setAttribute('data-ok','');setTimeout(function(){b.firstChild.textContent=o;b.removeAttribute('data-ok');},1600);}
@@ -440,7 +451,9 @@ window.DICOM={
  cart:cart,agrega:agrega,guardar:guardar,vaciar:vaciar,totales:totales,piezas:piezas,tope:tope,envio:envio,envioCorto:envioCorto,barra:barra,pesada:pesada,
  ENVIO_MINIMO:ENVIO_MINIMO,ENVIO_COSTO:ENVIO_COSTO,ENVIO_PESO_MAX:ENVIO_PESO_MAX,ENVIO_TXT:ENVIO_TXT,
  tarjeta:tarjeta,migas:migas,resumen:resumen,V:V,ruta:ruta,repinta:repinta,alPintar:function(f){PINTA.push(f);},
- WA:WA,IVA:IVA,CORREO:CORREO,VENTAS:VENTAS
+ WA:WA,IVA:IVA,CORREO:CORREO,VENTAS:VENTAS,
+ /* renglones de la liga ?cot= (una sola vez; null si la página no se abrió con ella) */
+ ligaCot:function(){var c=COT;COT=null;return c;}
 };
 
 pintaCuenta();pintaPortada();frescos();

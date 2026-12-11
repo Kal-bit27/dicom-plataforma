@@ -1,8 +1,15 @@
-/* Cotizaciones masivas (#/masiva, js/masiva.js): lista pegada, tabla de la cotización, totales y versión impresa. */
+/* Cotizaciones masivas (#/masiva, js/masiva.js): datos de contacto, lista pegada, tabla de la cotización, totales,
+   botón grande de compra (su efecto viene de css/efectos.css por .bt[data-add]), envío por correo y versión impresa. */
+
+/* datos de contacto (los campos usan .fg y .fld de css/tienda.css, como el pago) */
+.pg .mv-dat{border:0;padding:0;margin:0 0 28px;min-width:0}
+.pg .mv-dat legend{font-size:17px;font-weight:500;padding:0;margin-bottom:12px}
+.pg .mv-opc{font-weight:400;color:#57534B;font-size:14px}
+.pg .mv-f .fld .er{margin-top:0}
 
 /* lista */
 .pg .mv-f{max-width:720px}
-.pg .mv-f label{display:block;font-size:17px;font-weight:500;margin-bottom:10px;max-width:36em}
+.pg .mv-f>label{display:block;font-size:17px;font-weight:500;margin-bottom:10px;max-width:36em}
 .pg .mv-f textarea{display:block;width:100%;min-height:240px;padding:12px 14px;border:1px solid #8C877D;border-radius:0;background:#FFFFFF;color:#161512;font:inherit;font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums;resize:vertical}
 .pg .mv-f textarea:hover{border-color:#161512}
 .pg .mv-f textarea::placeholder{color:#6E695F}
@@ -36,13 +43,32 @@
 .pg .mv-nada td{color:#57534B}
 .pg .mv-inc{display:flex;align-items:center;gap:8px;margin-top:6px;min-height:44px;font-size:14px;cursor:pointer}
 .pg .mv-inc input{width:18px;height:18px;accent-color:#11754D;flex:none}
-.pg .mv-tot{max-width:380px;margin:16px 0 0 auto}
+.pg .mv-tot{max-width:440px;margin:16px 0 0 auto}
 .pg .mv-nt{margin-top:12px;font-size:14px;color:#57534B;text-align:right}
 
-/* acciones */
-.pg .mv-acc{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;row-gap:8px;margin-top:28px}
-.pg .mv-acc .bt[disabled]{background:#57534B;cursor:not-allowed}
+/* botón grande "Agregar toda la cotización al carrito": a lo ancho de los totales, con el borde luminoso y el relleno
+   líquido de los botones de compra; en reposo el líquido queda más abajo porque el botón es más alto */
+.pg .mv-cta{max-width:440px;margin:20px 0 0 auto}
+.pg .mv-cta-arr{margin:20px 0 0 auto}
+.pg .mv-cta .bt{width:100%;height:auto;min-height:72px;padding:14px 24px;justify-content:center;text-align:center;white-space:normal;font-size:19px;font-weight:700;line-height:1.25}
+.pg .mv-cta .bt[data-add]:not(:hover):not(:focus-visible)::before{background-position-y:120px,127px}
+.pg .mv-cta .bt[disabled]{background:#57534B;cursor:not-allowed;box-shadow:none}
+.pg .mv-cta .bt[disabled]::before,.pg .mv-cta .bt[disabled]::after{display:none}
 .pg .mv-h{margin-top:8px;font-size:14px;color:#57534B;max-width:48em}
+.pg .mv-cmsg{margin-top:12px;font-size:15px}
+.pg .mv-cmsg:empty{display:none}
+.pg .mv-cmsg p{color:#11754D;font-weight:500}
+.pg .mv-b2{display:inline-flex;align-items:center;min-height:48px;margin-top:10px;padding:0 22px;border:1px solid #161512;background:transparent;color:#161512;font-weight:500;text-decoration:none}
+.pg .mv-b2:hover{background:#161512;color:#FFFFFF}
+
+/* envío por correo y acciones */
+.pg .mv-envio{margin-top:32px;padding:16px 20px;border:1px solid #161512;border-left-width:4px;background:#F7F5F0;max-width:48em;font-size:15px}
+.pg .mv-envio:empty{display:none}
+.pg .mv-envio p+p{margin-top:6px}
+.pg .mv-envio .mv-ok{color:#11754D;font-weight:500}
+.pg .mv-envio .mv-mal{color:#A4261D;font-weight:500}
+.pg .mv-envio b{overflow-wrap:anywhere}
+.pg .mv-acc{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;row-gap:8px;margin-top:20px}
 
 /* celular: cada renglón como tarjeta, con el nombre de la columna a la izquierda */
 @media screen and (max-width:760px){
@@ -55,13 +81,14 @@
 .pg .mv-t td>*{grid-column:2}
 .pg .mv-t .nr{text-align:left;white-space:normal}
 .pg .mv-pide{max-width:none;font-weight:500}
-.pg .mv-tot{max-width:none}
+.pg .mv-tot,.pg .mv-cta{max-width:none}
+.pg .mv-cta-arr{display:none}
 .pg .mv-nt{text-align:left}
 }
 @media (max-width:520px){
 .pg .mv-acc{flex-direction:column;align-items:stretch}
-.pg .mv-acc .bt{justify-content:center}
-.pg .mv-acc .lkb,.pg .mv-acc .lk{text-align:left}
+.pg .mv-acc .lkb{text-align:left}
+.pg .mv-b2{display:flex;justify-content:center}
 }
 
 /* impresión: solo la cotización, con los datos de DICOM */
