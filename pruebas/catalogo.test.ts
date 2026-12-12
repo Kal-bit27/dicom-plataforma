@@ -386,7 +386,8 @@ test('peso desconocido: se cotiza la pieza grande, no la cara (regla de la duena
   assert.equal(kg('29256E1MB'), 19.03, '29256E1MB se vende con su peso real');
   // El soporte FAG LOE226 trae peso real (95 kg): se publica con ese peso, que ya lo deja fuera del envio gratis.
   assert.equal(kg('LOE226-N-BF-L'), 95, 'LOE226-N-BF-L lleva su peso real');
-  for (const np of ['23196CAMKE4', 'QJ336N2MPA', 'UCP324', 'HH932132', 'OTRO-CARO',
+  assert.equal(kg('QJ336N2MPA'), 43.8, 'QJ336N2MPA lleva su peso real');
+  for (const np of ['23196CAMKE4', 'UCP324', 'HH932132', 'OTRO-CARO',
     'CADENA240-3C', 'BAW40X6000']) {
     assert.equal(kg(np), -1, `${np} va con peso por confirmar`);
   }
