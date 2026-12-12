@@ -382,7 +382,11 @@ test('peso desconocido: se cotiza la pieza grande, no la cara (regla de la duena
   }
   // El husillo INA ya trae su peso real de la tabla de Schaeffler (1.466 kg): se vende normal, con ese peso.
   assert.equal(kg('ZKLF30802Z2AP'), 1.466, 'ZKLF30802Z2AP se vende normal, con su peso real');
-  for (const np of ['23196CAMKE4', '29256E1MB', 'QJ336N2MPA', 'UCP324', 'LOE226-N-BF-L', 'HH932132', 'OTRO-CARO',
+  // El axial FAG de 280 mm tambien trae peso real (19.03 kg, menos de 30): ya no queda por confirmar.
+  assert.equal(kg('29256E1MB'), 19.03, '29256E1MB se vende con su peso real');
+  // El soporte FAG LOE226 trae peso real (95 kg): se publica con ese peso, que ya lo deja fuera del envio gratis.
+  assert.equal(kg('LOE226-N-BF-L'), 95, 'LOE226-N-BF-L lleva su peso real');
+  for (const np of ['23196CAMKE4', 'QJ336N2MPA', 'UCP324', 'HH932132', 'OTRO-CARO',
     'CADENA240-3C', 'BAW40X6000']) {
     assert.equal(kg(np), -1, `${np} va con peso por confirmar`);
   }
