@@ -376,10 +376,12 @@ test('peso desconocido: se cotiza la pieza grande, no la cara (regla de la duena
   ], { fecha: FECHA, ...ISO });
   const kg = (np: string) => buscar(c, np).kg;
   assert.ok(buscar(c, 'HCB71908-E-T-P4S').precio >= 25_000);
-  for (const np of ['HCB71908-E-T-P4S', '2MM9118WICRDUL', 'ZKLF30802Z2AP', 'NN3026KSPW33', 'UCP320', 'RAK111/16',
+  for (const np of ['HCB71908-E-T-P4S', '2MM9118WICRDUL', 'NN3026KSPW33', 'UCP320', 'RAK111/16',
     'HM237545', 'OTRO-BARATO', 'RETEN-CARO', 'CADENA200-2C', 'RBS-5010', '3872/3820', 'POLEA1']) {
     assert.equal(kg(np), 0, `${np} se vende normal`);
   }
+  // El husillo INA ya trae su peso real de la tabla de Schaeffler (1.466 kg): se vende normal, con ese peso.
+  assert.equal(kg('ZKLF30802Z2AP'), 1.466, 'ZKLF30802Z2AP se vende normal, con su peso real');
   for (const np of ['23196CAMKE4', '29256E1MB', 'QJ336N2MPA', 'UCP324', 'LOE226-N-BF-L', 'HH932132', 'OTRO-CARO',
     'CADENA240-3C', 'BAW40X6000']) {
     assert.equal(kg(np), -1, `${np} va con peso por confirmar`);
